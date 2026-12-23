@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MMAY-G प्रगति रिपोर्ट 2026-27</title>
+<style>
+:root{color-scheme:light;--bg:#ffffff;--card:#fff;--ink:#1c2333;--mute:#5b6478;--navy:#1f3864;--bar:#2f5597;--soft:#d9e2f3;--line:#cdd6e8;--g:#e2f0d9;--y:#fff2cc;--r:#fbe2e2}
+:root[data-theme=dark]{--bg:#10141f;--card:#1a2030;--ink:#e6eaf4;--mute:#a3acc2;--navy:#2a4a82;--bar:#8eaadb;--soft:#263352;--line:#333d57;--g:#1f3a23;--y:#443a14;--r:#47222a;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans Devanagari",Mangal,system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:12px}
+header{background:var(--navy);color:#fff;padding:24px 16px;border-radius:12px;text-align:center;font-size:17px}h1{font-size:clamp(24px,5vw,34px);line-height:1.35;margin:0 0 6px;text-wrap:balance}
+h2{font-size:23px;text-align:center;margin:28px 0 10px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th{background:var(--soft)}th:first-child,td:first-child{text-align:left}
+
+/* Disable copy & text selection */
+body,main,header,section,article,div,table,p,h1,h2,h3,li,label{user-select:none;-webkit-user-select:none;-ms-user-select:none}
+input,textarea{user-select:text;-webkit-user-select:text}
+
+/* Action Toolbar */
+.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0 6px}
+.act-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border:0;border-radius:10px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;color:#fff;box-shadow:0 3px 10px #0002;transition:transform .15s,filter .15s}
+.act-btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.act-print{background:#1f3864}
+.act-wa-dist{background:#128c7e}
+.act-wa-blk{background:#25a244}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1c2333;color:#fff;padding:10px 18px;border-radius:30px;font-size:14px;font-weight:600;box-shadow:0 8px 24px #0004;z-index:10000;opacity:0;pointer-events:none;transition:opacity .25s}
+.toast.show{opacity:1}
+
+/* Password gate */
+.gate{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(16,20,31,.92);backdrop-filter:blur(6px);padding:16px}
+.gate.hidden{display:none}
+.gate-card{width:100%;max-width:340px;background:var(--card,#fff);color:var(--ink,#1c2333);border:1px solid var(--line,#cdd6e8);border-radius:14px;padding:22px;box-shadow:0 16px 40px rgba(0,0,0,.35);text-align:center}
+.gate-card h2{margin:0 0 6px;font-size:21px}
+.gate-card p{margin:0 0 14px;color:var(--mute,#5b6478);font-size:14px}
+.gate-card input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line,#cdd6e8);font:inherit;margin-bottom:10px;background:var(--bg);color:var(--ink)}
+.gate-card button{width:100%;padding:10px 14px;border:0;border-radius:10px;background:var(--navy,#1f3864);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.gate-err{min-height:20px;margin-top:8px;color:#c62828;font-size:13px;font-weight:600}
+
+/* Print Styles */
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff!important;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .tg,.actions,.dd,.gate,.toast,label:has(#sel),label:has(#cat){display:none!important}
+  main{max-width:100%;padding:0}
+  header{box-shadow:none!important;border:1px solid #ccc!important;border-bottom:4px solid #c9a24b!important;padding:14px!important}
+  .k div,.lb,.box,.c,.note{box-shadow:none!important;break-inside:avoid}
+  details{display:block!important}
+  details > summary{display:none!important}
+  h2{margin:18px 0 8px;page-break-after:avoid}
+}
+</style></head><body>
+<div id="gate" class="gate" aria-modal="true" role="dialog">
+  <form id="gateForm" class="gate-card">
+    <h2>रिपोर्ट एक्सेस</h2>
+    <p>कृपया पासवर्ड दर्ज करें</p>
+    <input id="gatePass" type="password" autocomplete="current-password" required placeholder="पासवर्ड">
+    <button type="submit">खोलें</button>
+    <div id="gateErr" class="gate-err" role="alert"></div>
+  </form>
+</div>
+<main>
+<div class="tg"><button type="button" id="tg" role="switch" aria-checked="false" aria-label="Dark mode">☀️ White <span class="sw"></span> Dark 🌙</button></div>
+<header><h1>MMAY-G (2026-27) + Zero Poverty प्रगति रिपोर्ट</h1><div class="dt">दिनांक: 23-12-2026</div></header>
+
+<div class="actions">
+  <button type="button" class="act-btn act-print" id="btnPrint">🖨️ प्रिंट / PDF</button>
+  <button type="button" class="act-btn act-wa-dist" id="btnWaDist">📲 जिला समरी कॉपी</button>
+  <button type="button" class="act-btn act-wa-blk" id="btnWaBlk">💬 ब्लॉक समरी कॉपी</button>
+</div>
+
+<style>.k{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}.k div{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--bar);border-radius:8px;padding:10px}.k b{display:block;font-size:28px}.k small{color:var(--mute)}</style>
+<style>.k div{color:#fff;border:0;text-align:center;box-shadow:0 3px 10px #0003}.k small{color:#fff}@media(min-width:640px){.k{grid-template-columns:repeat(4,1fr)}}.k div:nth-child(1){background:#1565c0}.k div:nth-child(2){background:#00796b}.k div:nth-child(3){background:#c2185b}.k div:nth-child(4){background:#bf4f00}.k div:nth-child(5){background:#2e7d32}.k div:nth-child(6){background:#6a1b9a}.k div:nth-child(7){background:#283593}.k div:nth-child(8){background:#c62828}</style>
+<style>header{background:linear-gradient(180deg,#1e3357,#14233f);border-bottom:5px solid #c9a24b;box-shadow:0 6px 18px #0002}header .dt{display:inline-block;margin-top:8px;background:#c9a24b22;border:1px solid #c9a24b;color:#f3d58a;font-weight:700;font-size:17px;padding:4px 16px;border-radius:30px}</style>
+<div class="k" id="kpi"></div>
+<h2>रैंकिंग</h2>
+<style>.lb{background:#111a2e;color:#e8edf7;border-radius:16px;padding:6px 16px;box-shadow:0 10px 30px #0b122033}
+.rw{display:grid;grid-template-columns:32px 1fr auto;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid #ffffff14}.rw:last-child{border:0}
+.no{font-size:13px;color:#7f8cab;font-variant-numeric:tabular-nums;letter-spacing:.05em}.nm{font-weight:600;letter-spacing:.04em;font-size:14px}
+.tr{height:4px;border-radius:4px;background:#ffffff14;margin-top:8px;overflow:hidden}.tr i{display:block;height:100%;border-radius:4px;background:#5b7cfa;animation:grow 1s ease-out both}
+.vl{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}.vl small{font-size:12px;color:#7f8cab;margin-left:1px}
+.top .no{color:#5eead4;font-weight:700}.top .tr i{background:linear-gradient(90deg,#5b7cfa,#5eead4)}.top .vl{font-size:26px;color:#fff}
+@keyframes grow{from{width:0}}summary{cursor:pointer;font-weight:600;text-align:center;padding:10px;color:var(--mute)}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>
+<div class="lb" id="bars"></div>
+<details id="rankDetails"><summary>पूरे प्रतिशत वाली टेबल देखें</summary><div class="box"><table id="rank"></table></div></details>
+<p style="color:var(--mute);margin:6px 0">औसत प्रगति = स्वीकृति (टारगेट के मुक़ाबले), तीनों किस्त (BDO साइन) और कम्प्लीशन (स्वीकृति के मुक़ाबले) प्रतिशत का औसत। ऊपर के तीन ब्लॉक अलग रंग में दिखाए गए हैं।</p>
+<h2>ब्लॉक की पूरी स्थिति</h2>
+<style>select{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:8px}</style>
+<style>
+select{display:none}.dd{position:relative;margin:4px 0 10px;max-width:340px}
+.dd>button{width:100%;display:flex;justify-content:space-between;gap:8px;font:inherit;font-weight:700;color:#fff;border:0;border-radius:12px;padding:12px 16px;cursor:pointer;box-shadow:0 3px 10px #0003;transition:transform .15s,filter .15s}
+.dd>button:hover{transform:translateY(-1px);filter:brightness(1.1)}.dd>button:after{content:"▼";transition:transform .2s}.dd.open>button:after{transform:rotate(180deg)}
+.dd ul{display:none;position:absolute;z-index:5;left:0;right:0;margin:6px 0 0;padding:6px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #0005;max-height:330px;overflow:auto}
+.dd.open ul{display:block}
+.dd li button{width:100%;display:flex;justify-content:space-between;font:inherit;color:var(--ink);background:color-mix(in srgb,var(--c) 16%,transparent);border:0;border-left:6px solid var(--c);border-radius:8px;padding:9px 12px;margin:3px 0;cursor:pointer;transition:transform .15s,background .15s}
+.dd li button:hover,.dd li button:focus-visible{background:color-mix(in srgb,var(--c) 40%,transparent);transform:translateX(4px)}
+.dd li button[aria-current=true]{background:var(--c);color:#fff;font-weight:700}
+</style>
+<label>ब्लॉक चुनिए: <select id="sel"></select></label>
+<style>.c{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:12px;padding:10px 12px;margin-bottom:10px}.c h3{margin:0 0 8px;font-size:16px;color:var(--ink)}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.g3 div{background:color-mix(in srgb,var(--c) 13%,transparent);border-radius:8px;padding:8px 2px;font-size:13px;line-height:1.35}.g3 b{display:block;font-size:22px}
+.c table th,.c table td{text-align:center;padding:6px 4px}.c table th:first-child,.c table td:first-child{text-align:left}.rk{text-align:center;font-weight:700;margin:4px 0 10px}</style>
+<div id="one"></div>
+
+<h2>पेंडेंसी सूची</h2>
+<label>मद चुनिए: <select id="cat"></select></label>
+<style>.p{display:grid;grid-template-columns:110px 1fr 40px;gap:8px;align-items:center;margin:5px 0;font-size:13px}.p i{display:block;height:16px;background:var(--bar);border-radius:3px}.p span:last-child{text-align:right;font-weight:700}</style>
+<div class="box" id="pend"></div>
+<style>.note{font-size:14px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--bar);border-radius:8px;padding:10px 14px;margin-top:10px}.note ol{margin:6px 0 0;padding-left:20px}</style>
+<div class="note"><b>Note: पेंडेंसी का आधार</b><ol>
+<li><b>Balance Account Verified</b> : Sanctioned के सापेक्ष बाक़ी Account Verification</li>
+<li><b>Balance 1st Instt.</b> : Verified Account के सापेक्ष बाक़ी पहली किस्त</li>
+<li><b>Balance 2nd Instt.</b> : 1st Instt. Credited के सापेक्ष बाक़ी दूसरी किस्त</li>
+<li><b>Balance 3rd Instt.</b> : 2nd Instt. Credited के सापेक्ष बाक़ी तीसरी किस्त</li>
+<li><b>Balance Completion</b> : 2nd Instt. Credited के सापेक्ष बाक़ी Completion</li>
+<li><b>Balance Completion (Verified)</b> : Verified Account के सापेक्ष बाक़ी Completion</li></ol></div>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script>
+const K="n t s sc oth bs ac i1 p1 i2 p2 i3 p3 c pc cv".split(" "),D=[["ALAO", 77, 76, 28, 48, 1, 9, 61, 6, 45, 16, 16, 29, 6, 39, 61], ["BARNAHAL", 37, 37, 16, 21, 0, 7, 29, 1, 20, 9, 0, 20, 0, 20, 30], ["BEWAR", 166, 165, 72, 93, 1, 31, 131, 3, 67, 64, 2, 21, 1, 22, 133], ["GHIROR", 154, 153, 77, 76, 1, 66, 72, 15, 54, 14, 0, 0, 0, 0, 87], ["KARHAL", 197, 197, 95, 102, 0, 73, 115, 9, 77, 36, 29, 18, 29, 18, 95], ["KISHNI", 217, 217, 107, 110, 0, 73, 141, 3, 131, 4, 54, 76, 44, 86, 100], ["KURAOLI", 128, 128, 50, 78, 0, 38, 88, 2, 58, 28, 12, 23, 12, 23, 78], ["MAINPURI", 179, 179, 77, 102, 0, 67, 111, 1, 35, 76, 10, 25, 10, 25, 102], ["SULTANGANJ", 278, 278, 101, 177, 0, 78, 200, 0, 137, 56, 55, 60, 47, 68, 153]].map(r=>Object.fromEntries(K.map((k,i)=>[k,r[i]])));
+const $=i=>document.getElementById(i),T={};K.slice(1).forEach(k=>T[k]=D.reduce((a,d)=>a+d[k],0));
+const f=x=>x.toLocaleString("en-IN"),pc=(a,b)=>b?(a/b*100).toFixed(1)+"%":"0.0%";
+const sc=d=>(Math.min(1,d.s/d.t)+(d.i1+d.i2+d.i3+d.c)/d.s)/5;
+const R=[...D].sort((a,b)=>sc(b)-sc(a));
+$("kpi").innerHTML=[["कुल टारगेट","t"],["कुल स्वीकृति","s","t"],["खाते असत्यापित","ac","s"],["पहली किस्त (BDO साइन)","i1","s"],["दूसरी किस्त (BDO साइन)","i2","s"],["तीसरी किस्त (BDO साइन)","i3","s"],["कम्प्लीशन","c","s"],["स्वीकृति बाक़ी","bs","t"]].map(([l,k,b])=>`<div>${l}<b>${f(T[k])}</b><small>${b?pc(T[k],T[b])+(b=="t"?" टारगेट का":" स्वीकृति का"):"9 ब्लॉक"}</small></div>`).join("");
+$("rank").innerHTML="<tr><th>रैंक / ब्लॉक<th>स्वीकृति<th>पहली<th>दूसरी<th>तीसरी<th>कम्प्लीशन<th>औसत</tr>"+R.map((d,i)=>`<tr style="background:var(--${i<3?"g":i<6?"y":"r"})"><td>${i+1}. ${d.n}<td>${pc(d.s,d.t)}<td>${pc(d.i1,d.s)}<td>${pc(d.i2,d.s)}<td>${pc(d.i3,d.s)}<td>${pc(d.c,d.s)}<td><b>${(sc(d)*100).toFixed(1)}%</b></tr>`).join("");
+const av=d=>(sc(d)*100).toFixed(1);
+$("bars").innerHTML=R.map((d,i)=>`<div class="rw${i<3?" top":""}"><span class="no">${String(i+1).padStart(2,"0")}</span><div><div class="nm">${d.n}</div><div class="tr"><i style="width:${av(d)}%"></i></div></div><div class="vl">${av(d)}<small>%</small></div></div>`).join("");
+const M=[["कुल टारगेट","t"],["कुल स्वीकृति","s"],["एस.सी. स्वीकृति","sc"],["अन्य स्वीकृति","oth"],["स्वीकृति बाक़ी","bs"],["पहली किस्त (BDO साइन)","i1"],["दूसरी किस्त (BDO साइन)","i2"],["तीसरी किस्त (BDO साइन)","i3"],["कम्प्लीशन","c"],["खाते असत्यापित","ac"],["पहली किस्त बाक़ी","p1"],["दूसरी किस्त बाक़ी","p2"],["तीसरी किस्त बाक़ी","p3"],["Completion बाक़ी (2nd Instt. Credited के सापेक्ष)","pc"],["Completion बाक़ी (Verified Account के सापेक्ष)","cv"]];
+const P=M.slice(9);
+D.forEach((d,i)=>$("sel").add(new Option(d.n,i)));
+P.forEach(([l,k])=>$("cat").add(new Option(l,k)));
+
+function one(){const d=D[$("sel").value];
+const card=(c,h,body)=>`<div class="c" style="--c:${c}"><h3>${h}</h3>${body}</div>`;
+const g3=a=>`<div class="g3">${a.map(([l,v])=>`<div>${l}<b>${f(v)}</b></div>`).join("")}</div>`;
+$("one").innerHTML=`<div class="rk">रैंक ${R.indexOf(d)+1} (9 में से) · औसत प्रगति ${(sc(d)*100).toFixed(1)}%</div>`
++card("#1565c0","स्वीकृति",g3([["टारगेट",d.t],["स्वीकृति",d.s],["बाक़ी",d.bs]])+`<div style="text-align:center;font-size:13px;margin-top:6px">एस.सी. ${d.sc} · अन्य ${d.oth}</div>`)
++card("#2e7d32","किस्तें",`<table><tr><th>किस्त<th>BDO साइन<th>बाक़ी</tr>`+[["पहली",d.i1,d.p1],["दूसरी",d.i2,d.p2],["तीसरी",d.i3,d.p3]].map(r=>`<tr><td>${r[0]}<td><b>${r[1]}</b><td><b>${r[2]}</b></tr>`).join("")+`</table>`)
++card("#6a1b9a","Completion",g3([["पूर्ण",d.c],["बाक़ी (2nd Instt. Credited के सापेक्ष)",d.pc],["बाक़ी (Verified Account के सापेक्ष)",d.cv]]))
++card("#c2185b","खाते असत्यापित",`<div style="text-align:center;font-size:26px;font-weight:700">${d.ac}</div>`)}
+
+function pend(){const k=$("cat").value,s=[...D].sort((a,b)=>b[k]-a[k]),m=s[0][k]||1;$("pend").innerHTML=`<b>जनपद कुल: ${f(T[k])}</b>`+s.map(d=>`<div class="p"><span>${d.n}</span><span><i style="width:${d[k]/m*100}%"></i></span><span>${d[k]}</span></div>`).join("")}
+
+$("sel").onchange=one;
+$("cat").onchange=pend;
+one();pend();
+
+const COL=["#1565c0","#00796b","#6a1b9a","#c2185b","#bf4f00","#2e7d32","#c62828","#283593","#00838f"];
+function dd(sel,info){const w=document.createElement("div");w.className="dd";const b=document.createElement("button"),u=document.createElement("ul");b.type="button";w.append(b,u);sel.parentNode.after(w);
+const shut=()=>{w.classList.remove("open");b.setAttribute("aria-expanded",false)};
+function draw(){const i=sel.selectedIndex;b.style.background=COL[i%9];b.innerHTML=`<span>${sel.options[i].text}</span>`;b.style.alignItems="center";u.innerHTML="";[...sel.options].forEach((o,j)=>{const li=document.createElement("li"),x=document.createElement("button");x.type="button";x.style.setProperty("--c",COL[j%9]);x.setAttribute("aria-current",j===i);x.innerHTML=`<span>${o.text}</span><span>${info(o.value)}</span>`;x.onclick=()=>{sel.selectedIndex=j;shut();draw();sel.onchange();b.focus()};li.append(x);u.append(li)})}
+b.onclick=()=>{b.setAttribute("aria-expanded",w.classList.toggle("open"))};
+document.addEventListener("click",e=>{if(!e.composedPath().includes(w))shut()});w.addEventListener("keydown",e=>{if(e.key==="Escape"){shut();b.focus()}});draw()}
+dd($("sel"),v=>(sc(D[v])*100).toFixed(1)+"%");dd($("cat"),k=>f(T[k]));
+
+/* Toast & Clipboard Helpers */
+let toastTimer;
+function showToast(msg){
+  const t=$("toast");
+  t.textContent=msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove("show"),2600);
+}
+async function copySummary(text, okMsg){
+  try{
+    await navigator.clipboard.writeText(text);
+    showToast(okMsg);
+  }catch(e){
+    const ta=document.createElement("textarea");
+    ta.value=text;ta.style.position="fixed";ta.style.opacity="0";
+    document.body.appendChild(ta);ta.select();
+    try{document.execCommand("copy");showToast(okMsg);}catch(err){showToast("कॉपी नहीं हो सका");}
+    ta.remove();
+  }
+}
+
+/* Print / PDF */
+$("btnPrint").onclick=()=>{
+  const det=$("rankDetails");
+  const wasOpen=det.open;
+  det.open=true;
+  window.print();
+  if(!wasOpen) setTimeout(()=>{det.open=false;},300);
+};
+
+/* WhatsApp District Summary */
+$("btnWaDist").onclick=()=>{
+  const dt=document.querySelector("header .dt")?.textContent || "";
+  const txt=[
+    `📊 *MMAY-G (2026-27) + Zero Poverty प्रगति रिपोर्ट*`,
+    dt,
+    ``,
+    `• कुल टारगेट: ${f(T.t)}`,
+    `• कुल स्वीकृति: ${f(T.s)} (${pc(T.s,T.t)})`,
+    `• स्वीकृति बाक़ी: ${f(T.bs)}`,
+    `• खाते असत्यापित: ${f(T.ac)}`,
+    `• पहली किस्त: ${f(T.i1)} (${pc(T.i1,T.s)})`,
+    `• दूसरी किस्त: ${f(T.i2)} (${pc(T.i2,T.s)})`,
+    `• तीसरी किस्त: ${f(T.i3)} (${pc(T.i3,T.s)})`,
+    `• कम्प्लीशन: ${f(T.c)} (${pc(T.c,T.s)})`,
+    ``,
+    `🏆 *टॉप 3 ब्लॉक:*`,
+    `1. ${R[0].n} (${av(R[0])}%)`,
+    `2. ${R[1].n} (${av(R[1])}%)`,
+    `3. ${R[2].n} (${av(R[2])}%)`
+  ].join("\n");
+  copySummary(txt, "✅ जिला समरी कॉपी हो गई — WhatsApp पर पेस्ट करें");
+};
+
+/* WhatsApp Selected Block Summary */
+$("btnWaBlk").onclick=()=>{
+  const d=D[$("sel").value];
+  const dt=document.querySelector("header .dt")?.textContent || "";
+  const txt=[
+    `📍 *ब्लॉक प्रगति रिपोर्ट: ${d.n}*`,
+    `MMAY-G (2026-27) + Zero Poverty | ${dt}`,
+    `रैंक: *${R.indexOf(d)+1}/9* | औसत प्रगति: *${av(d)}%*`,
+    ``,
+    `• टारगेट: ${f(d.t)} | स्वीकृति: ${f(d.s)} | बाक़ी: ${f(d.bs)}`,
+    `• खाते असत्यापित: ${f(d.ac)}`,
+    `• पहली किस्त: ${f(d.i1)} (बाक़ी: ${f(d.p1)})`,
+    `• दूसरी किस्त: ${f(d.i2)} (बाक़ी: ${f(d.p2)})`,
+    `• तीसरी किस्त: ${f(d.i3)} (बाक़ी: ${f(d.p3)})`,
+    `• कम्प्लीशन: ${f(d.c)} (बाक़ी - 2nd Instt. के सापेक्ष: ${f(d.pc)})`
+  ].join("\n");
+  copySummary(txt, `✅ ${d.n} की समरी कॉपी हो गई — WhatsApp पर पेस्ट करें`);
+};
+</script><style>
+header{background:var(--card);color:var(--ink);border:1px solid var(--line);border-bottom:5px solid #c9a24b}header h1{color:var(--ink)}header .dt{color:var(--ink)}
+.lb{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 6px 18px #0b12201a}.rw{border-bottom-color:var(--line)}.tr{background:var(--soft)}.no,.vl small{color:var(--mute)}.top .no{color:#0f766e}.top .vl{color:var(--ink)}.top .tr i{background:linear-gradient(90deg,#3b5bdb,#14b8a6)}
+:root[data-theme=dark] .top .no{color:#5eead4}
+.tg{display:flex;justify-content:flex-end;margin-bottom:8px}.tg button{display:flex;align-items:center;gap:8px;font:inherit;font-size:14px;background:none;border:0;color:var(--ink);cursor:pointer}
+.sw{width:44px;height:24px;border-radius:20px;background:#c5cddd;position:relative;transition:background .2s}.sw:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:left .2s}
+[aria-checked=true] .sw{background:#3b5bdb}[aria-checked=true] .sw:after{left:23px}
+</style>
+<script>
+(()=>{const b=document.getElementById("tg"),set=d=>{document.documentElement.dataset.theme=d?"dark":"light";b.setAttribute("aria-checked",d)};let d=false;try{d=localStorage.getItem("theme")==="dark"}catch(e){}set(d);b.onclick=()=>{d=!d;set(d);try{localStorage.setItem("theme",d?"dark":"light")}catch(e){}}})();
+</script>
+<script>
+(()=>{
+  const PASS = "block2026"; // यहाँ अपना पासवर्ड बदलें
+  const KEY  = "mmayg_gate_ok";
+  const gate = document.getElementById("gate");
+  const form = document.getElementById("gateForm");
+  const inp  = document.getElementById("gatePass");
+  const err  = document.getElementById("gateErr");
+
+  const unlock = () => gate.classList.add("hidden");
+  try { if (sessionStorage.getItem(KEY) === "1") { unlock(); return; } } catch(e){}
+
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    if (inp.value === PASS) {
+      try { sessionStorage.setItem(KEY, "1"); } catch(e){}
+      err.textContent = "";
+      unlock();
+    } else {
+      err.textContent = "गलत पासवर्ड";
+      inp.select();
+    }
+  });
+})();
+</script>
+<script>
+(()=>{
+  const isEditable = el => el && el.closest && el.closest("input,textarea,[contenteditable=true]");
+  document.addEventListener("copy", e => { if (!isEditable(e.target)) e.preventDefault(); }, true);
+  document.addEventListener("cut", e => { if (!isEditable(e.target)) e.preventDefault(); }, true);
+  document.addEventListener("contextmenu", e => { if (!isEditable(e.target)) e.preventDefault(); }, true);
+  document.addEventListener("dragstart", e => { if (!isEditable(e.target)) e.preventDefault(); }, true);
+  document.addEventListener("keydown", e => {
+    if (isEditable(e.target)) return;
+    if ((e.ctrlKey || e.metaKey) && ["c","x","a","u","s"].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+    }
+  }, true);
+})();
+</script></body></html>
