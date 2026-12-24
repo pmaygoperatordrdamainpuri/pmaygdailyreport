@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PMAY-G Login - DRDA Mainpuri</title>
+  <style>
+    body { font-family: "Noto Sans Devanagari", system-ui, sans-serif; background: #14233f; color: #fff; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+    .box { background: #1e3357; padding: 30px; border-radius: 12px; border: 2px solid #c9a24b; width: 320px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    h2 { margin: 0 0 15px; color: #f6d98b; }
+    input { width: 100%; padding: 12px; margin: 8px 0; border-radius: 6px; border: 1px solid #c9a24b; box-sizing: border-box; font-size: 15px; }
+    button { width: 100%; padding: 12px; margin-top: 10px; background: #c9a24b; color: #14233f; border: none; border-radius: 6px; font-weight: bold; font-size: 16px; cursor: pointer; }
+    button:hover { background: #f6d98b; }
+    #msg { color: #ff8a8a; font-size: 14px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>PMAY-G DRDA मेनपुरी</h2>
+    <input type="email" id="email" placeholder="ईमेल ID दर्ज करें" required>
+    <input type="password" id="password" placeholder="पासवर्ड दर्ज करें" required>
+    <button id="loginBtn" type="button">लॉगिन करें</button>
+    <div id="msg"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBh0nIptRQeQ8GDWbmeV3hUHgZDerd9ZfA",
+      authDomain: "pmay-g-daily-report.firebaseapp.com",
+      projectId: "pmay-g-daily-report",
+      storageBucket: "pmay-g-daily-report.firebasestorage.app",
+      messagingSenderId: "517767493870",
+      appId: "1:517767493870:web:a11fc614f517535ff0dbff",
+      measurementId: "G-4834S7PR0E"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    document.getElementById("loginBtn").onclick = async () => {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const msg = document.getElementById("msg");
+      msg.textContent = "जाँच हो रही है...";
+
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        window.location.replace("13.html");
+      } catch (error) {
+        msg.textContent = "गलत ईमेल या पासवर्ड!";
+      }
+    };
+  </script>
+</body>
+</html>
