@@ -102,7 +102,7 @@ document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement
       if (!settled) goLogin();
     }, 4000);
 
-    onAuthStateChanged(auth, (user) => {
+    onAuthStateChanged(auth, async (user) => {
       settled = true;
       clearTimeout(timer);
 
@@ -110,7 +110,24 @@ document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement
         goLogin();
         return;
       }
+    const db = getFirestore(app);
+    let profile = { role: "block", block: "" };
 
+    try {
+      const snap = await getDoc(doc(db, "users", user.uid));
+      if (snap.exists()) {
+        const data = snap.data();
+        profile = {
+          role: String(data.role || "block").toLowerCase().trim(),
+          block: String(data.block || "").trim()
+        };
+      }
+    } catch (e) {
+      console.error("User profile read error:", e);
+    }
+
+    window.__USER_PROFILE__ = profile;
+window.dispatchEvent(new CustomEvent("user-profile-ready", { detail: profile }));
       document.documentElement.style.visibility = "visible";
       const top = document.getElementById("top");
       if (top && !document.getElementById("lo")) {
