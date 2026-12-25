@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Admin Panel - PMAY-G DRDA Mainpuri</title>
+  <style>
+    body{margin:0;font:15px/1.5 "Noto Sans Devanagari",Mangal,system-ui,sans-serif;background:#eef1f8;color:#1c2333}
+    header{background:#14233f;color:#fff;padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;border-bottom:4px solid #c9a24b}
+    main{max-width:960px;margin:20px auto;padding:0 14px;display:grid;gap:14px}
+    .card{background:#fff;border:1px solid #cdd6e8;border-radius:12px;padding:16px}
+    h3{margin:0 0 10px;color:#14233f}
+    button{font:inherit;font-weight:700;padding:8px 14px;border-radius:8px;border:0;background:#1f3864;color:#fff;cursor:pointer}
+    button.gold{background:#c9a24b;color:#14233f}
+    input,textarea{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #b8c4d8;border-radius:8px;font:inherit;margin-top:6px}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    #status{font-weight:700;color:#0f766e}
+  </style>
+</head>
+<body style="visibility:hidden">
+  <header>
+    <div><strong>PMAY-G Admin Panel</strong> — DRDA Mainpuri</div>
+    <div class="row">
+      <a href="./index.html" style="color:#f6d98b;text-decoration:none;font-weight:700">रिपोर्ट देखें</a>
+      <button id="logoutBtn" type="button">लॉगआउट</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h3>लाइव नोटिस / दिनांक अपडेट</h3>
+      <label>दिनांक (उदा. 25-12-2026)
+        <input id="repDate" type="text" placeholder="DD-MM-YYYY">
+      </label>
+      <label style="display:block;margin-top:10px">सूचना / रिमार्क
+        <textarea id="noticeText" rows="3" placeholder="ऑपरेटरों के लिए निर्देश या मुख्य सूचना..."></textarea>
+      </label>
+      <div class="row" style="margin-top:12px">
+        <button id="saveMeta" class="gold" type="button">सेव करें</button>
+        <span id="status"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>ऑपरेटर एक्सेस नोट्स</h3>
+      <p style="margin:0;color:#5b6478">नए यूज़र जोड़ने/हटाने के लिए Firebase Console → Authentication → Users का उपयोग करें। एडमिन बनाने के लिए Firestore → <code>users</code> में उस यूज़र के UID के अंदर <code>role: "admin"</code> सेट करें।</p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBh0nIptRQeQ8GDWbmeV3hUHgZDerd9ZfA",
+      authDomain: "pmay-g-daily-report.firebaseapp.com",
+      projectId: "pmay-g-daily-report",
+      storageBucket: "pmay-g-daily-report.firebasestorage.app",
+      messagingSenderId: "517767493870",
+      appId: "1:517767493870:web:a11fc614f517535ff0dbff",
+      measurementId: "G-4834S7PR0E"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) return window.location.replace("./login.html");
+
+      try {
+        const userSnap = await getDoc(doc(db, "users", user.uid));
+        const isAdmin = userSnap.exists() && userSnap.data().role === "admin";
+        if (!isAdmin) return window.location.replace("./index.html");
+
+        document.body.style.visibility = "visible";
+
+        const metaRef = doc(db, "settings", "reportMeta");
+        const metaSnap = await getDoc(metaRef);
+        if (metaSnap.exists()) {
+          document.getElementById("repDate").value = metaSnap.data().date || "";
+          document.getElementById("noticeText").value = metaSnap.data().notice || "";
+        }
+
+        document.getElementById("saveMeta").onclick = async () => {
+          const status = document.getElementById("status");
+          status.textContent = "सेव हो रहा है...";
+          try {
+            await setDoc(metaRef, {
+              date: document.getElementById("repDate").value.trim(),
+              notice: document.getElementById("noticeText").value.trim(),
+              updatedBy: user.email,
+              updatedAt: new Date().toISOString()
+            }, { merge: true });
+            status.textContent = "सेव हो गया।";
+          } catch (err) {
+            status.textContent = "एरर: " + (err.code || err.message);
+          }
+        };
+      } catch (err) {
+        window.location.replace("./index.html");
+      }
+    });
+
+    document.getElementById("logoutBtn").onclick = () =>
+      signOut(auth).then(() => window.location.replace("./login.html"));
+  </script>
+</body>
+</html>
