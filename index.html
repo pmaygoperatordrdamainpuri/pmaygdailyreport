@@ -17,7 +17,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;pa
 </style></head><body>
 <script>(()=>{const show=m=>{const s=document.getElementById("st");if(s){s.hidden=false;s.textContent="समस्या: "+m}document.documentElement.style.visibility="visible"};addEventListener("error",e=>show(e.message||("फ़ाइल लोड नहीं हुई "+(e.target.src||""))),true);addEventListener("unhandledrejection",e=>show((e.reason&&e.reason.message)||e.reason));setTimeout(()=>{if(!window.__USER_PROFILE__)show("लॉगिन की जानकारी नहीं मिली (Firebase से जवाब नहीं)")},12000)})()</script>
 <header><div id="st" style="background:#fff8e6;color:#14233f;font-weight:700;padding:8px;border-radius:8px;margin-bottom:6px">रिपोर्ट लोड हो रही है…</div><div id="liveNoticeBar" style="display:none;margin:12px auto;max-width:1200px;padding:10px 14px;border-radius:8px;background:#fff8e6;border:1px solid #c9a24b;color:#14233f;font-weight:600">
-  <span id="liveNoticeDate"></span> — <span id="liveNoticeText"></span>
+  <span id="liveNoticeDate"></span> — <span id="liveNoticeText"></span><button type="button" aria-label="संदेश बंद करें" onclick="this.parentNode.classList.add('off')">✕</button>
 </div>
 
 <script type="module">
@@ -45,7 +45,9 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;pa
     bar.style.display = "block";
   });
 </script>
-<div id="top"><div><span class="pl lv">लाइव / अपडेटेड</span><span class="pl">📅 दिनांक: 24-12-2026</span></div><div><select id="bk" aria-label="ब्लॉक चुनें"><option value="">📍 सभी / ब्लॉक चुनें</option></select><button id="fm" type="button">⛶ फ़ोकस मोड</button><button id="th" type="button"></button></div></div><h1>PMAY-G DAILY REPORT - DRDA MAINPURI</h1><nav role="tablist">
+<style>header{padding:6px 10px}#top{margin-bottom:2px}.pl,#top select,#top button{padding:3px 11px;font-size:13px}h1{font-size:clamp(18px,2.6vw,27px);margin:0 0 6px}nav button{padding:5px 10px;font-size:14px;line-height:1.3}
+#liveNoticeBar{position:relative;margin:0 auto 6px!important;padding:2px 34px!important;font-size:13px;line-height:1.5;border-radius:14px!important;text-align:center;width:fit-content;max-width:100%;box-sizing:border-box}#liveNoticeBar.off{display:none!important}
+#liveNoticeBar button{position:absolute;right:6px;top:1px;border:0;background:none;font-size:14px;font-weight:700;cursor:pointer;color:#14233f}</style><div id="top"><div><span class="pl lv">लाइव / अपडेटेड</span><span class="pl">📅 दिनांक: 24-12-2026</span></div><div><select id="bk" aria-label="ब्लॉक चुनें"><option value="">📍 सभी / ब्लॉक चुनें</option></select><button id="fm" type="button">⛶ फ़ोकस मोड</button><button id="th" type="button"></button></div></div><h1>PMAY-G DAILY REPORT - DRDA MAINPURI</h1><nav role="tablist">
 <button role="tab" aria-selected="true">मुख्यमंत्री आवास योजना-ग्रामीण प्रगति रिपोर्ट वर्ष 2026-27</button>
 <button role="tab" aria-selected="false">मुख्यमंत्री आवास योजना-ग्रामीण प्रगति रिपोर्ट वर्ष 2019-20 से 2026-27 तक</button></nav></header>
 <iframe title="2026-27"></iframe><iframe title="2019-27" hidden></iframe>
