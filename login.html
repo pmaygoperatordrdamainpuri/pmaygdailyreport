@@ -69,7 +69,7 @@ footer{position:relative;z-index:2;display:flex;flex-wrap:wrap;justify-content:s
 <div class="hi"><b id="greet"></b><span id="now"></span></div>
 <h2>लॉगिन करें</h2>
 <label for="who">ब्लॉक चुनें</label>
-<select id="who"><option value="">-- चुनें --</option><option value="alao@pmaygmainpuri.in">ALAO</option><option value="barnahal@pmaygmainpuri.in">BARNAHAL</option><option value="bewar@pmaygmainpuri.in">BEWAR</option><option value="ghiror@pmaygmainpuri.in">GHIROR</option><option value="karhal@pmaygmainpuri.in">KARHAL</option><option value="kishni@pmaygmainpuri.in">KISHNI</option><option value="kuraoli@pmaygmainpuri.in">KURAOLI</option><option value="mainpuri@pmaygmainpuri.in">MAINPURI</option><option value="sultanganj@pmaygmainpuri.in">SULTANGANJ</option><option value="admin">Admin / अन्य ईमेल</option></select>
+<select id="who"><option value="">-- चुनें --</option><option value="alao@pmaygmainpuri.in">ALAO</option><option value="barnahal@pmaygmainpuri.in">BARNAHAL</option><option value="bewar@pmaygmainpuri.in">BEWAR</option><option value="ghiror@pmaygmainpuri.in">GHIROR</option><option value="karhal@pmaygmainpuri.in">KARHAL</option><option value="kishni@pmaygmainpuri.in">KISHNI</option><option value="kuraoli@pmaygmainpuri.in">KURAOLI</option><option value="mainpuri@pmaygmainpuri.in">MAINPURI</option><option value="sultanganj@pmaygmainpuri.in">SULTANGANJ</option><option value="admin">Admin</option></select>
 <label for="email" id="el" hidden>ईमेल ID</label>
 <input type="email" id="email" placeholder="ईमेल ID दर्ज करें" autocomplete="username" autocapitalize="none" required hidden>
 <label for="password">पासवर्ड</label>
@@ -97,7 +97,9 @@ p.addEventListener("keyup",k=>{$("caps").hidden=!(k.getModifierState&&k.getModif
 </script>
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+    import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBh0nIptRQeQ8GDWbmeV3hUHgZDerd9ZfA",
@@ -123,10 +125,15 @@ p.addEventListener("keyup",k=>{$("caps").hidden=!(k.getModifierState&&k.getModif
       msg.textContent = "जाँच हो रही है...";
 
       try {
-        await signInWithEmailAndPassword(auth, email, password);
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        if (document.getElementById("who").value === "admin") {
+          const snap = await getDoc(doc(getFirestore(app), "users", cred.user.uid)).catch(() => null);
+          const role = snap && snap.exists() ? String(snap.data().role || "").toLowerCase() : "";
+          if (role !== "admin") { await signOut(auth); throw { code: "not-admin" }; }
+        }
         window.location.replace("https://pmaygoperatordrdamainpuri.github.io/pmaygdailyreport/index.html");
       } catch (error) {
-        msg.textContent = error.code === "auth/network-request-failed" ? "इंटरनेट कनेक्शन जाँचें और दोबारा कोशिश करें।" : error.code === "auth/too-many-requests" ? "बहुत बार गलत कोशिश हुई। थोड़ी देर बाद प्रयास करें।" : "गलत ईमेल या पासवर्ड!";
+        msg.textContent = error.code === "not-admin" ? "यह admin की ID नहीं है। सूची से अपना ब्लॉक चुनें।" : error.code === "auth/network-request-failed" ? "इंटरनेट कनेक्शन जाँचें और दोबारा कोशिश करें।" : error.code === "auth/too-many-requests" ? "बहुत बार गलत कोशिश हुई। थोड़ी देर बाद प्रयास करें।" : "गलत ईमेल या पासवर्ड!";
         btn.disabled = false; btn.classList.remove("busy"); void card.offsetWidth; card.classList.add("shake");
       }
     };
