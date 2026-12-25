@@ -15,7 +15,36 @@ iframe{flex:1;width:100%;border:0;background:#fff}iframe[hidden]{display:none}bo
 #top option{color:#000;background:#fff}body.fc h1,body.fc .pl{display:none}body.fc header{padding-top:6px}
 footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:8px 14px;background:#14233f;color:#fff;font-weight:700;font-size:13px;border-top:3px solid #c9a24b}footer span:last-child{margin-left:auto}
 </style></head><body>
-<header><div id="top"><div><span class="pl lv">लाइव / अपडेटेड</span><span class="pl">📅 दिनांक: 24-12-2026</span></div><div><select id="bk" aria-label="ब्लॉक चुनें"><option value="">📍 सभी / ब्लॉक चुनें</option></select><button id="fm" type="button">⛶ फ़ोकस मोड</button><button id="th" type="button"></button></div></div><h1>PMAY-G DAILY REPORT - DRDA MAINPURI</h1><nav role="tablist">
+<header><div id="liveNoticeBar" style="display:none;margin:12px auto;max-width:1200px;padding:10px 14px;border-radius:8px;background:#fff8e6;border:1px solid #c9a24b;color:#14233f;font-weight:600">
+  <span id="liveNoticeDate"></span> — <span id="liveNoticeText"></span>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+  import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+  const app = initializeApp({
+    apiKey: "AIzaSyBh0nIptRQeQ8GDWbmeV3hUHgZDerd9ZfA",
+    authDomain: "pmay-g-daily-report.firebaseapp.com",
+    projectId: "pmay-g-daily-report",
+    storageBucket: "pmay-g-daily-report.firebasestorage.app",
+    messagingSenderId: "517767493870",
+    appId: "1:517767493870:web:a11fc614f517535ff0dbff",
+    measurementId: "G-4834S7PR0E"
+  });
+
+  const db = getFirestore(app);
+  onSnapshot(doc(db, "settings", "reportMeta"), (snap) => {
+    if (!snap.exists()) return;
+    const { date = "", notice = "" } = snap.data();
+    const bar = document.getElementById("liveNoticeBar");
+    if (!date && !notice) return (bar.style.display = "none");
+    document.getElementById("liveNoticeDate").textContent = date;
+    document.getElementById("liveNoticeText").textContent = notice;
+    bar.style.display = "block";
+  });
+</script>
+<div id="top"><div><span class="pl lv">लाइव / अपडेटेड</span><span class="pl">📅 दिनांक: 24-12-2026</span></div><div><select id="bk" aria-label="ब्लॉक चुनें"><option value="">📍 सभी / ब्लॉक चुनें</option></select><button id="fm" type="button">⛶ फ़ोकस मोड</button><button id="th" type="button"></button></div></div><h1>PMAY-G DAILY REPORT - DRDA MAINPURI</h1><nav role="tablist">
 <button role="tab" aria-selected="true">मुख्यमंत्री आवास योजना-ग्रामीण प्रगति रिपोर्ट वर्ष 2026-27</button>
 <button role="tab" aria-selected="false">मुख्यमंत्री आवास योजना-ग्रामीण प्रगति रिपोर्ट वर्ष 2019-20 से 2026-27 तक</button></nav></header>
 <iframe title="2026-27"></iframe><iframe title="2019-27" hidden></iframe>
