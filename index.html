@@ -15,7 +15,8 @@ iframe{flex:1;width:100%;border:0;background:#fff}iframe[hidden]{display:none}bo
 #top option{color:#000;background:#fff}body.fc h1,body.fc .pl{display:none}body.fc header{padding-top:6px}
 footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:8px 14px;background:#14233f;color:#fff;font-weight:700;font-size:13px;border-top:3px solid #c9a24b}footer span:last-child{margin-left:auto}
 </style></head><body>
-<header><div id="liveNoticeBar" style="display:none;margin:12px auto;max-width:1200px;padding:10px 14px;border-radius:8px;background:#fff8e6;border:1px solid #c9a24b;color:#14233f;font-weight:600">
+<script>(()=>{const show=m=>{const s=document.getElementById("st");if(s){s.hidden=false;s.textContent="समस्या: "+m}document.documentElement.style.visibility="visible"};addEventListener("error",e=>show(e.message||("फ़ाइल लोड नहीं हुई "+(e.target.src||""))),true);addEventListener("unhandledrejection",e=>show((e.reason&&e.reason.message)||e.reason));setTimeout(()=>{if(!window.__USER_PROFILE__)show("लॉगिन की जानकारी नहीं मिली (Firebase से जवाब नहीं)")},12000)})()</script>
+<header><div id="st" style="background:#fff8e6;color:#14233f;font-weight:700;padding:8px;border-radius:8px;margin-bottom:6px">रिपोर्ट लोड हो रही है…</div><div id="liveNoticeBar" style="display:none;margin:12px auto;max-width:1200px;padding:10px 14px;border-radius:8px;background:#fff8e6;border:1px solid #c9a24b;color:#14233f;font-weight:600">
   <span id="liveNoticeDate"></span> — <span id="liveNoticeText"></span>
 </div>
 
@@ -79,7 +80,8 @@ document.getElementById("noblk").hidden=!none;
 const cur=[...B].findIndex(b=>b.getAttribute("aria-selected")==="true");
 F.forEach((f,i)=>f.hidden=none||i!==cur);
 let info=document.getElementById("who");if(!info){info=document.createElement("span");info.id="who";info.className="pl";document.querySelector("#top>div").append(info)}
-info.textContent="v2 · "+(u.email||"")+" · role: "+u.role+" · block: "+(u.block||"-")+(u.error?" · error: "+u.error:"");
+info.textContent=own?"ब्लॉक: "+own.value:"";info.hidden=!own;
+document.getElementById("st").hidden=true;
 if(none)return;go();F.forEach(f=>f.style.visibility="")};
 F.forEach((f,i)=>f.addEventListener("load",()=>{if(f.contentDocument.getElementById("bname")){loaded.add(i);applyRole()}}));
 window.addEventListener("user-profile-ready",applyRole);
@@ -128,11 +130,12 @@ window.addEventListener("user-profile-ready",applyRole);
         goLogin();
         return;
       }
+    document.documentElement.style.visibility = "visible";
     const db = getFirestore(app);
     let profile = { role: "block", block: "" };
 
     try {
-      const snap = await getDoc(doc(db, "users", user.uid));
+      const snap = await Promise.race([getDoc(doc(db, "users", user.uid)), new Promise((_, no) => setTimeout(() => no(new Error("Firestore से 8 सेकंड में जवाब नहीं मिला")), 8000))]);
       if (snap.exists()) {
         const data = snap.data();
         profile = {
