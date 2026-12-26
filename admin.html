@@ -217,7 +217,7 @@
       let active = 0, visits = 0, wa = 0, print = 0;
       const rows = [...usersMap].map(([uid, u]) => {
         const a = actMap.get(uid) || {};
-        const isOnline = !!a.lastSeen?.toMillis && Date.now() - a.lastSeen.toMillis() < 90000;
+        const isOnline = a.online !== false && !!a.lastSeen?.toMillis && Date.now() - a.lastSeen.toMillis() < 90000;
         const r = { name: (u.block ? u.block + " — " : "") + (u.email || a.email || uid), isOnline, visit: +a.visit || 0, wa: +a.wa || 0, print: +a.print || 0 };
         active += isOnline; visits += r.visit; wa += r.wa; print += r.print;
         return r;

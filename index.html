@@ -170,13 +170,15 @@ window.addEventListener("user-profile-ready",applyRole);
       window.__endSession = () => {
         clearInterval(beat);
         try { localStorage.removeItem("pmaySession"); } catch (e) {}
-        return Promise.race([write({ logoutAt: serverTimestamp(), lastSeen: serverTimestamp() }), new Promise((r) => setTimeout(r, 2500))]);
+        window.__out = true;
+        const off = profile.role === "admin" ? null : setDoc(doc(db, "activity", user.uid), { online: false }, { merge: true }).catch((e) => console.warn("activity:", e.code));
+        return Promise.race([Promise.all([off, write({ logoutAt: serverTimestamp(), lastSeen: serverTimestamp() })]), new Promise((r) => setTimeout(r, 2500))]);
       };
     }
     // admin पैनल के लिए गिनती (admin की अपनी गतिविधि नहीं गिनी जाती)
     if (profile.role !== "admin" && !window.__tracking) {
       window.__tracking = true;
-      const log = (extra = {}) => setDoc(doc(db, "activity", user.uid), { email: profile.email, block: profile.block, lastSeen: serverTimestamp(), ...extra }, { merge: true }).catch((e) => console.warn("activity:", e.code));
+      const log = (extra = {}) => !window.__out && setDoc(doc(db, "activity", user.uid), { email: profile.email, block: profile.block, lastSeen: serverTimestamp(), online: true, ...extra }, { merge: true }).catch((e) => console.warn("activity:", e.code));
       log({ visit: increment(1) });
       setInterval(() => { if (!document.hidden) log(); }, 30000);
       const onClick = (e) => {
