@@ -91,7 +91,7 @@ window.addEventListener("user-profile-ready",applyRole);
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
   import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-  import { getFirestore, doc, getDoc, setDoc, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+  import { getFirestore, doc, getDoc, setDoc, increment, serverTimestamp, collection } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
   const LOGIN_URL = "https://pmaygoperatordrdamainpuri.github.io/pmaygdailyreport/login.html";
 
@@ -152,6 +152,27 @@ window.addEventListener("user-profile-ready",applyRole);
 
     profile.email = user.email || user.uid;
     window.__USER_PROFILE__ = profile;
+    // लॉगिन-लॉगआउट रिकॉर्ड (30 मिनट से ज़्यादा बंद रहने पर नई प्रविष्टि)
+    if (!window.__logging) {
+      window.__logging = true;
+      const ua = navigator.userAgent;
+      const device = /iPhone/.test(ua) ? "iPhone (Mobile)" : /iPad/.test(ua) ? "iPad (Tablet)" : /Android/.test(ua) ? (/Mobile/.test(ua) ? "Android (Mobile)" : "Android (Tablet)") : /Windows/.test(ua) ? "Windows (Computer)" : /Mac OS/.test(ua) ? "Mac (Computer)" : /Linux/.test(ua) ? "Linux (Computer)" : "अज्ञात";
+      const browser = /Edg/.test(ua) ? "Edge" : /OPR/.test(ua) ? "Opera" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "अज्ञात";
+      let s = null;
+      try { s = JSON.parse(localStorage.getItem("pmaySession")); } catch (e) {}
+      const fresh = !s || s.uid !== user.uid || Date.now() - s.at > 30 * 60000;
+      const ref = fresh ? doc(collection(db, "logins")) : doc(db, "logins", s.id);
+      const keep = () => { try { localStorage.setItem("pmaySession", JSON.stringify({ id: ref.id, uid: user.uid, at: Date.now() })); } catch (e) {} };
+      const write = (data) => setDoc(ref, data, { merge: true }).catch((e) => console.warn("logins:", e.code));
+      keep();
+      write(fresh ? { uid: user.uid, email: profile.email, block: profile.block, role: profile.role, device, browser, loginAt: serverTimestamp(), lastSeen: serverTimestamp(), logoutAt: null } : { lastSeen: serverTimestamp() });
+      const beat = setInterval(() => { if (!document.hidden) { keep(); write({ lastSeen: serverTimestamp() }); } }, 60000);
+      window.__endSession = () => {
+        clearInterval(beat);
+        try { localStorage.removeItem("pmaySession"); } catch (e) {}
+        return Promise.race([write({ logoutAt: serverTimestamp(), lastSeen: serverTimestamp() }), new Promise((r) => setTimeout(r, 2500))]);
+      };
+    }
     // admin पैनल के लिए गिनती (admin की अपनी गतिविधि नहीं गिनी जाती)
     if (profile.role !== "admin" && !window.__tracking) {
       window.__tracking = true;
@@ -176,7 +197,7 @@ window.dispatchEvent(new CustomEvent("user-profile-ready", { detail: profile }))
         btn.id = "lo";
         btn.type = "button";
         btn.textContent = "⎋ लॉगआउट";
-        btn.onclick = () => signOut(auth).then(goLogin);
+        btn.onclick = async () => { await window.__endSession?.(); await signOut(auth); goLogin(); };
         top.lastElementChild.append(btn);
       }
     }, () => {
