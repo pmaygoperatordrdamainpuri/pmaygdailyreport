@@ -1,56 +1,182 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Admin Panel - PMAY-G DRDA Mainpuri</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PMAY-G Admin Panel — DRDA Mainpuri</title>
   <style>
-    body{margin:0;font:15px/1.5 "Noto Sans Devanagari",Mangal,system-ui,sans-serif;background:#eef1f8;color:#1c2333}
-    header{background:#14233f;color:#fff;padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;border-bottom:4px solid #c9a24b}
-    main{max-width:960px;margin:20px auto;padding:0 14px;display:grid;gap:14px}
-    .card{background:#fff;border:1px solid #cdd6e8;border-radius:12px;padding:16px}
-    h3{margin:0 0 10px;color:#14233f}
-    button{font:inherit;font-weight:700;padding:8px 14px;border-radius:8px;border:0;background:#1f3864;color:#fff;cursor:pointer}
-    button.gold{background:#c9a24b;color:#14233f}
-    input,textarea{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #b8c4d8;border-radius:8px;font:inherit;margin-top:6px}
-    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-    #status{font-weight:700;color:#0f766e}
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0b0f17; color: #f1f5f9; }
+    .topbar {
+      background: #102347;
+      border-bottom: 3px solid #d4af37;
+      padding: 14px 16px;
+    }
+    .topbar-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand { font-size: 1.05rem; font-weight: 700; color: #fff; }
+    .nav-actions { display: flex; gap: 10px; align-items: center; }
+    .link-btn {
+      color: #e2e8f0;
+      text-decoration: none;
+      font-size: 0.92rem;
+      padding: 7px 12px;
+      border-radius: 8px;
+    }
+    .logout-btn {
+      background: #233863;
+      color: #fff;
+      border: 1px solid #3b5384;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .container { max-width: 960px; margin: 18px auto; padding: 0 14px 32px; }
+    .panel {
+      background: #141820;
+      border: 1px solid #2b3240;
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .panel h2 { margin: 0 0 14px; font-size: 1.15rem; font-weight: 700; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: #0d1017;
+      border: 1px solid #2b3240;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .stat-label { font-size: 0.82rem; color: #94a3b8; }
+    .stat-val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; }
+    .gold { color: #e5be4b; }
+    .green { color: #4ade80; }
+    .table-wrap { overflow-x: auto; border: 1px solid #2b3240; border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; min-width: 540px; }
+    th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid #252c3a; font-size: 0.92rem; }
+    th { background: #0d1017; color: #cbd5e1; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; }
+    .online { background: rgba(74, 222, 128, 0.16); color: #4ade80; }
+    .offline { background: rgba(148, 163, 184, 0.16); color: #94a3b8; }
+    label { display: block; color: #cbd5e1; font-size: 0.92rem; margin: 12px 0 6px; }
+    input, textarea {
+      width: 100%;
+      background: #07090d;
+      color: #f8fafc;
+      border: 1px solid #333b4a;
+      border-radius: 8px;
+      padding: 11px 12px;
+      font-size: 0.95rem;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .save-btn {
+      margin-top: 14px;
+      background: #c8a237;
+      color: #111827;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .note-text { color: #cbd5e1; line-height: 1.55; margin: 0; font-size: 0.95rem; }
+    #statusMsg { font-size: 0.88rem; color: #94a3b8; margin-bottom: 12px; }
   </style>
 </head>
-<body style="visibility:hidden">
-  <header>
-    <div><strong>PMAY-G Admin Panel</strong> — DRDA Mainpuri</div>
-    <div class="row">
-      <a href="./index.html" style="color:#f6d98b;text-decoration:none;font-weight:700">रिपोर्ट देखें</a>
-      <button id="logoutBtn" type="button">लॉगआउट</button>
-    </div>
-  </header>
-
-  <main>
-    <section class="card">
-      <h3>लाइव नोटिस / दिनांक अपडेट</h3>
-      <label>दिनांक (उदा. 25-12-2026)
-        <input id="repDate" type="text" placeholder="DD-MM-YYYY">
-      </label>
-      <label style="display:block;margin-top:10px">सूचना / रिमार्क
-        <textarea id="noticeText" rows="3" placeholder="ऑपरेटरों के लिए निर्देश या मुख्य सूचना..."></textarea>
-      </label>
-      <div class="row" style="margin-top:12px">
-        <button id="saveMeta" class="gold" type="button">सेव करें</button>
-        <span id="status"></span>
+<body>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">PMAY-G Admin Panel — DRDA Mainpuri</div>
+      <div class="nav-actions">
+        <a class="link-btn" href="./index.html">रिपोर्ट देखें</a>
+        <button class="logout-btn" id="logoutBtn">लॉगआउट</button>
       </div>
-    </section>
+    </div>
+  </div>
 
-    <section class="card">
-      <h3>ऑपरेटर एक्सेस नोट्स</h3>
-      <p style="margin:0;color:#5b6478">नए यूज़र जोड़ने/हटाने के लिए Firebase Console → Authentication → Users का उपयोग करें। एडमिन बनाने के लिए Firestore → <code>users</code> में उस यूज़र के UID के अंदर <code>role: "admin"</code> सेट करें।</p>
-    </section>
-  </main>
+  <div class="container">
+    <div id="statusMsg">एडमिन एक्सेस जांच रहे हैं...</div>
+
+    <div class="panel">
+      <h2>लाइव मॉनिटरिंग (एडमिन को छोड़कर)</h2>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">कुल यूज़र</div>
+          <div class="stat-val" id="totalUsers">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">अभी एक्टिव</div>
+          <div class="stat-val green" id="activeNow">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">कुल विज़िट</div>
+          <div class="stat-val gold" id="totalVisits">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">WhatsApp क्लिक</div>
+          <div class="stat-val green" id="totalWa">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Print क्लिक</div>
+          <div class="stat-val" id="totalPrint">0</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>यूज़र (Email)</th>
+              <th>स्टेटस</th>
+              <th>विज़िट</th>
+              <th>WhatsApp</th>
+              <th>Print</th>
+            </tr>
+          </thead>
+          <tbody id="userTableBody">
+            <tr><td colspan="5">डेटा लोड हो रहा है...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>लाइव नोटिस / दिनांक अपडेट</h2>
+      <label for="noticeDate">दिनांक (उदा. 25-12-2026)</label>
+      <input id="noticeDate" type="text" placeholder="DD-MM-YYYY" />
+      <label for="noticeText">सूचना / रिमार्क</label>
+      <textarea id="noticeText" placeholder="ऑपरेटरों के लिए निर्देश या मुख्य सूचना..."></textarea>
+      <button class="save-btn" id="saveNoticeBtn">सेव करें</button>
+      <div id="noticeStatus" style="margin-top:8px;font-size:0.88rem;color:#e5be4b;"></div>
+    </div>
+
+    <div class="panel">
+      <h2>ऑपरेटर एक्सेस नोट्स</h2>
+      <p class="note-text">
+        नए यूज़र जोड़ने/हटाने के लिए Firebase Console → Authentication → Users का उपयोग करें। एडमिन बनाने के लिए Firestore → users में उस यूज़र के UID के अंदर role: "admin" सेट करें।
+      </p>
+    </div>
+  </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
     import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    import {
+      getFirestore, doc, getDoc, setDoc, collection, onSnapshot, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBh0nIptRQeQ8GDWbmeV3hUHgZDerd9ZfA",
@@ -66,45 +192,77 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    onAuthStateChanged(auth, async (user) => {
-      if (!user) return window.location.replace("./login.html");
+    const statusMsg = document.getElementById("statusMsg");
+    const tbody = document.getElementById("userTableBody");
+    const noticeDate = document.getElementById("noticeDate");
+    const noticeText = document.getElementById("noticeText");
+    const noticeStatus = document.getElementById("noticeStatus");
 
-      try {
-        const userSnap = await getDoc(doc(db, "users", user.uid));
-        const isAdmin = userSnap.exists() && userSnap.data().role === "admin";
-        if (!isAdmin) return window.location.replace("./index.html");
+    const usersMap = new Map();
+    const actMap = new Map();
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 
-        document.body.style.visibility = "visible";
+    function renderDashboard() {
+      let active = 0, visits = 0, wa = 0, print = 0;
+      const rows = [...usersMap].map(([uid, u]) => {
+        const a = actMap.get(uid) || {};
+        const isOnline = !!a.lastSeen?.toMillis && Date.now() - a.lastSeen.toMillis() < 90000;
+        const r = { name: (u.block ? u.block + " — " : "") + (u.email || a.email || uid), isOnline, visit: +a.visit || 0, wa: +a.wa || 0, print: +a.print || 0 };
+        active += isOnline; visits += r.visit; wa += r.wa; print += r.print;
+        return r;
+      }).sort((x, y) => (y.isOnline - x.isOnline) || (y.visit - x.visit));
+      const set = (id, v) => (document.getElementById(id).textContent = v);
+      set("totalUsers", rows.length); set("activeNow", active); set("totalVisits", visits); set("totalWa", wa); set("totalPrint", print);
+      tbody.innerHTML = rows.map((r) => `<tr><td>${esc(r.name)}</td><td><span class="badge ${r.isOnline ? "online" : "offline"}">${r.isOnline ? "ऑनलाइन" : "ऑफ़लाइन"}</span></td><td>${r.visit}</td><td>${r.wa}</td><td>${r.print}</td></tr>`).join("") || `<tr><td colspan="5">अभी कोई यूज़र डेटा नहीं है।</td></tr>`;
+    }
 
-        const metaRef = doc(db, "settings", "reportMeta");
-        const metaSnap = await getDoc(metaRef);
-        if (metaSnap.exists()) {
-          document.getElementById("repDate").value = metaSnap.data().date || "";
-          document.getElementById("noticeText").value = metaSnap.data().notice || "";
-        }
-
-        document.getElementById("saveMeta").onclick = async () => {
-          const status = document.getElementById("status");
-          status.textContent = "सेव हो रहा है...";
-          try {
-            await setDoc(metaRef, {
-              date: document.getElementById("repDate").value.trim(),
-              notice: document.getElementById("noticeText").value.trim(),
-              updatedBy: user.email,
-              updatedAt: new Date().toISOString()
-            }, { merge: true });
-            status.textContent = "सेव हो गया।";
-          } catch (err) {
-            status.textContent = "एरर: " + (err.code || err.message);
-          }
-        };
-      } catch (err) {
-        window.location.replace("./index.html");
+    async function loadNotice() {
+      const snap = await getDoc(doc(db, "settings", "reportMeta"));
+      if (snap.exists()) {
+        noticeDate.value = snap.data().date || "";
+        noticeText.value = snap.data().notice || "";
       }
-    });
+    }
 
-    document.getElementById("logoutBtn").onclick = () =>
-      signOut(auth).then(() => window.location.replace("./login.html"));
+    document.getElementById("saveNoticeBtn").onclick = async () => {
+      noticeStatus.textContent = "सेव हो रहा है...";
+      try {
+        await setDoc(doc(db, "settings", "reportMeta"), { date: noticeDate.value.trim(), notice: noticeText.value.trim(), updatedAt: serverTimestamp() }, { merge: true });
+        noticeStatus.textContent = "✓ नोटिस सेव हो गया।";
+      } catch (e) { noticeStatus.textContent = "सेव नहीं हुआ: " + (e.code || e.message); }
+    };
+
+    function startListeners() {
+      const fail = (e) => (statusMsg.textContent = "डेटा नहीं पढ़ा जा सका: " + (e.code || e.message) + " (Firestore Rules जाँचें)");
+      onSnapshot(collection(db, "users"), (snap) => {
+        usersMap.clear();
+        snap.forEach((d) => { if (String(d.data().role || "").toLowerCase() !== "admin") usersMap.set(d.id, d.data()); });
+        renderDashboard();
+      }, fail);
+      onSnapshot(collection(db, "activity"), (snap) => {
+        actMap.clear();
+        snap.forEach((d) => actMap.set(d.id, d.data()));
+        renderDashboard();
+      }, fail);
+      setInterval(renderDashboard, 15000);
+    }
+
+    document.getElementById("logoutBtn").onclick = async () => {
+      await signOut(auth);
+      location.href = "./login.html";
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) return (location.href = "./login.html");
+
+      const uSnap = await getDoc(doc(db, "users", user.uid));
+      const role = uSnap.exists() ? uSnap.data().role : "user";
+      if (role !== "admin") return (location.href = "./index.html");
+
+      statusMsg.textContent = `एडमिन लॉगिन: ${user.email}`;
+      await loadNotice();
+      startListeners();
+    });
   </script>
 </body>
 </html>
