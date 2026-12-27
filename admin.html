@@ -111,6 +111,14 @@
     <div id="statusMsg">एडमिन एक्सेस जांच रहे हैं...</div>
 
     <div class="panel">
+      <h2>📤 आज की रिपोर्ट अपलोड करें</h2>
+      <label for="repFile">report-master.html चुनें</label>
+      <input id="repFile" type="file" accept=".html,text/html" />
+      <button class="save-btn" id="repSend" type="button">आज की रिपोर्ट अपलोड करें</button>
+      <div id="repStatus" role="status" style="margin-top:8px;font-size:.9rem;color:#e5be4b"></div>
+    </div>
+
+    <div class="panel">
       <h2>लाइव मॉनिटरिंग (एडमिन को छोड़कर)</h2>
       <div class="stats-grid">
         <div class="stat-card">
@@ -151,6 +159,18 @@
           </tbody>
         </table>
       </div>
+    </div>
+
+    <div class="panel">
+      <h2>📅 तारीख़वार मॉनिटरिंग</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+        <input type="date" id="dayPick" aria-label="तारीख़ चुनें" style="width:auto;color-scheme:dark">
+        <button type="button" class="logout-btn" id="dayPrev">◀ पिछला दिन</button>
+        <button type="button" class="logout-btn" id="dayNext">अगला दिन ▶</button>
+        <button type="button" class="logout-btn" id="dayToday">आज</button>
+      </div>
+      <div id="daySum" role="status" style="margin-bottom:10px;color:#e5be4b;font-weight:700"></div>
+      <div class="table-wrap"><table><thead><tr><th>यूज़र</th><th>लॉगिन (बार)</th><th>पहला लॉगिन</th><th>आख़िरी सक्रिय</th><th>डिवाइस / ब्राउज़र</th></tr></thead><tbody id="dayBody"></tbody></table></div>
     </div>
 
     <div class="panel">
@@ -372,6 +392,81 @@
       $("nbSend").disabled = false;
       if (failed.length) $("nbStatus").textContent = "इन्हें नहीं भेज पाए: " + failed.map(name).join(", ");
       else { $("nbStatus").textContent = "✓ संदेश भेज दिया: " + to.map(name).join(", "); $("nbText").value = ""; }
+    };
+  </script>
+<script type="module">
+    // तारीख़वार मॉनिटरिंग (बाक़ी कोड से अलग)
+    import { getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getFirestore, collection, query, where, orderBy, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    const $ = (i) => document.getElementById(i), db = getFirestore(getApp());
+    const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const time = (t) => (t?.toDate ? t.toDate().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: true }) : "—");
+    let users = [], rows = [], stop = null, ready = false;
+    function draw() {
+      const by = new Map(users.map((u) => [u.id, { name: u.name, list: [] }]));
+      rows.forEach((l) => { if (by.has(l.uid)) by.get(l.uid).list.push(l); });
+      const all = [...by.values()].sort((a, b) => b.list.length - a.list.length || a.name.localeCompare(b.name));
+      const came = all.filter((u) => u.list.length).length;
+      $("daySum").textContent = $("dayPick").value.split("-").reverse().join("-") + " : " + came + " ने लॉगिन किया, " + (all.length - came) + " ने नहीं · कुल " + all.reduce((a, u) => a + u.list.length, 0) + " लॉगिन";
+      $("dayBody").replaceChildren(...all.map((u) => {
+        const tr = document.createElement("tr"), n = u.list.length;
+        const last = u.list.map((l) => l.logoutAt || l.lastSeen).filter(Boolean).sort((a, b) => b.toMillis() - a.toMillis())[0];
+        const cells = [u.name, n || "लॉगिन नहीं", n ? time(u.list[0].loginAt) : "—", time(last), [...new Set(u.list.map((l) => l.device + " · " + l.browser))].join(", ") || "—"];
+        cells.forEach((c) => { const td = document.createElement("td"); td.textContent = c; tr.append(td); });
+        if (!n) tr.style.opacity = ".55";
+        return tr;
+      }));
+    }
+    function load() {
+      if (!ready) return;
+      stop?.(); rows = []; draw();
+      const [y, m, d] = $("dayPick").value.split("-").map(Number);
+      stop = onSnapshot(query(collection(db, "logins"), where("loginAt", ">=", new Date(y, m - 1, d)), where("loginAt", "<", new Date(y, m - 1, d + 1)), orderBy("loginAt")),
+        (snap) => { rows = snap.docs.map((x) => x.data()); draw(); },
+        (e) => ($("daySum").textContent = "रिकॉर्ड नहीं पढ़ा जा सका: " + e.code));
+    }
+    function move(n) { const [y, m, d] = $("dayPick").value.split("-").map(Number); $("dayPick").value = iso(new Date(y, m - 1, d + n)); load(); }
+    $("dayPick").value = iso(new Date()); $("dayPick").max = iso(new Date());
+    $("dayPick").onchange = () => { if ($("dayPick").value) load(); };
+    $("dayPrev").onclick = () => move(-1);
+    $("dayNext").onclick = () => { if ($("dayPick").value < $("dayPick").max) move(1); };
+    $("dayToday").onclick = () => { $("dayPick").value = $("dayPick").max = iso(new Date()); load(); };
+    onAuthStateChanged(getAuth(getApp()), async (user) => {
+      if (!user || ready) return;
+      try {
+        const snap = await getDocs(collection(db, "users"));
+        snap.forEach((x) => { const u = x.data(); if (String(u.role || "").toLowerCase() !== "admin") users.push({ id: x.id, name: (u.block ? u.block + " — " : "") + (u.email || x.id) }); });
+        ready = true; load();
+      } catch (e) { $("daySum").textContent = "डेटा नहीं पढ़ा जा सका: " + e.code; }
+    });
+  </script>
+<script type="module">
+    // रिपोर्ट अपलोड (बाक़ी कोड से अलग)
+    import { getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, doc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    const $ = (i) => document.getElementById(i);
+    $("repSend").onclick = async () => {
+      const file = $("repFile").files[0], say = (t) => ($("repStatus").textContent = t);
+      if (!file) return say("पहले फ़ाइल चुनें।");
+      let html;
+      try {
+        const arr = (await file.text()).match(/const S\s*=\s*\[([^\]]*)\]/);
+        const parts = arr ? arr[1].match(/[A-Za-z0-9+\/=]{1000,}/g) || [] : [];
+        if (parts.length !== 3) throw 0;
+        html = parts.map((p) => new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(atob(p), (c) => c.charCodeAt(0))));
+        if (!html.every((h) => h.includes('id="sel"') && h.includes("bname") && h.trim().endsWith("</html>"))) throw 0;
+      } catch (e) { return say("✗ इस फ़ाइल में तीनों रिपोर्ट ठीक से नहीं मिलीं। कुछ नहीं बदला गया।"); }
+      const date = html[0].match(/दिनांक: (\d{2}-\d{2}-\d{4})/)?.[1] || "पता नहीं";
+      if (!confirm("रिपोर्ट की दिनांक: " + date + "\nअपलोड करें?")) return say("अपलोड रद्द किया।");
+      $("repSend").disabled = true; say("अपलोड हो रहा है...");
+      try {
+        const db = getFirestore(getApp()), batch = writeBatch(db);
+        html.forEach((h, i) => batch.set(doc(db, "reports", "r" + (i + 1)), { html: h, updatedAt: serverTimestamp() }));
+        await batch.commit();
+        say("✓ रिपोर्ट अपलोड हो गई (दिनांक " + date + ")");
+      } catch (e) { say("✗ अपलोड नहीं हुआ: " + (e.code || e.message)); }
+      $("repSend").disabled = false;
     };
   </script>
 </body>
