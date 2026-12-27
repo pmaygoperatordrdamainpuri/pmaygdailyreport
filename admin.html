@@ -166,8 +166,9 @@
 
     <div class="panel">
       <h2>📌 नोटिस बोर्ड — ब्लॉक को संदेश</h2>
-      <label for="nbTo">किसे भेजें</label>
-      <select id="nbTo" style="width:100%;background:#07090d;color:#f8fafc;border:1px solid #333b4a;border-radius:8px;padding:11px 12px;font-size:.95rem"><option value="all">📢 सभी यूज़र</option></select>
+      <label>किसे भेजें (एक या ज़्यादा चुनें)</label>
+      <div id="nbTo" role="group" aria-label="किसे भेजें" style="max-height:230px;overflow:auto;background:#07090d;border:1px solid #333b4a;border-radius:8px;padding:6px 12px"></div>
+      <div id="nbCount" style="font-size:.85rem;color:#94a3b8;margin-top:6px"></div>
       <label for="nbText">संदेश</label>
       <textarea id="nbText" maxlength="1500" placeholder="ब्लॉक के लिए संदेश लिखें..."></textarea>
       <button class="save-btn" id="nbSend" type="button">संदेश भेजें</button>
@@ -330,28 +331,47 @@
       }));
       if (!notices.length) $("nbList").textContent = "कोई संदेश नहीं लगा है।";
     }
+    const picked = new Set(["all"]);
+    function drawTo() {
+      $("nbTo").replaceChildren(...["all", ...names.keys()].map((id) => {
+        const l = document.createElement("label"), c = document.createElement("input"), t = document.createElement("span");
+        l.style.cssText = "display:flex;align-items:center;gap:10px;margin:0;padding:6px 0;cursor:pointer";
+        c.type = "checkbox"; c.checked = picked.has(id); c.style.cssText = "width:18px;height:18px;flex:none";
+        t.textContent = name(id);
+        c.onchange = () => {
+          if (id === "all" && c.checked) picked.clear(); else picked.delete("all");
+          c.checked ? picked.add(id) : picked.delete(id);
+          drawTo();
+        };
+        l.append(c, t); return l;
+      }));
+      $("nbCount").textContent = picked.has("all") ? "सभी को भेजा जाएगा" : picked.size + " यूज़र चुने गए";
+    }
+    drawTo();
     onAuthStateChanged(getAuth(getApp()), (user) => {
       if (!user || started) return; started = true;
       onSnapshot(collection(db, "users"), (snap) => {
-        const keep = $("nbTo").value;
-        $("nbTo").length = 1; names.clear();
+        names.clear();
         const list = [];
         snap.forEach((d) => { const u = d.data(); if (String(u.role || "").toLowerCase() !== "admin") list.push([(u.block ? u.block + " — " : "") + (u.email || d.id), d.id]); });
-        list.sort().forEach(([t, id]) => { names.set(id, t); $("nbTo").add(new Option(t, id)); });
-        $("nbTo").value = keep; if ($("nbTo").selectedIndex < 0) $("nbTo").value = "all";
+        list.sort().forEach(([t, id]) => names.set(id, t));
+        picked.forEach((id) => { if (id !== "all" && !names.has(id)) picked.delete(id); });
+        drawTo();
         draw();
       }, () => {});
       onSnapshot(collection(db, "notices"), (snap) => { notices = snap.docs.map((d) => ({ id: d.id, ...d.data() })); draw(); },
         (e) => ($("nbStatus").textContent = "संदेश नहीं पढ़े जा सके: " + e.code + " (Firestore Rules जाँचें)"));
     });
     $("nbSend").onclick = async () => {
-      const text = $("nbText").value.trim(), to = $("nbTo").value;
+      const text = $("nbText").value.trim(), to = [...picked];
+      if (!to.length) return ($("nbStatus").textContent = "पहले कम से कम एक यूज़र चुनें।");
       if (!text) return ($("nbStatus").textContent = "पहले संदेश लिखें।");
-      $("nbStatus").textContent = "भेज रहे हैं...";
-      try {
-        await setDoc(doc(db, "notices", to), { text, sentAt: serverTimestamp() });
-        $("nbStatus").textContent = "✓ संदेश भेज दिया: " + name(to); $("nbText").value = "";
-      } catch (e) { $("nbStatus").textContent = "नहीं भेज पाए: " + (e.code || e.message); }
+      $("nbSend").disabled = true; $("nbStatus").textContent = "भेज रहे हैं...";
+      const res = await Promise.allSettled(to.map((id) => setDoc(doc(db, "notices", id), { text, sentAt: serverTimestamp() })));
+      const failed = to.filter((id, i) => res[i].status === "rejected");
+      $("nbSend").disabled = false;
+      if (failed.length) $("nbStatus").textContent = "इन्हें नहीं भेज पाए: " + failed.map(name).join(", ");
+      else { $("nbStatus").textContent = "✓ संदेश भेज दिया: " + to.map(name).join(", "); $("nbText").value = ""; }
     };
   </script>
 </body>
