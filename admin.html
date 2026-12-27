@@ -165,6 +165,18 @@
     </div>
 
     <div class="panel">
+      <h2>📌 नोटिस बोर्ड — ब्लॉक को संदेश</h2>
+      <label for="nbTo">किसे भेजें</label>
+      <select id="nbTo" style="width:100%;background:#07090d;color:#f8fafc;border:1px solid #333b4a;border-radius:8px;padding:11px 12px;font-size:.95rem"><option value="all">📢 सभी यूज़र</option></select>
+      <label for="nbText">संदेश</label>
+      <textarea id="nbText" maxlength="1500" placeholder="ब्लॉक के लिए संदेश लिखें..."></textarea>
+      <button class="save-btn" id="nbSend" type="button">संदेश भेजें</button>
+      <div id="nbStatus" role="status" style="margin-top:8px;font-size:.88rem;color:#e5be4b"></div>
+      <label>अभी लगे हुए संदेश</label>
+      <div id="nbList"></div>
+    </div>
+
+    <div class="panel">
       <h2>लाइव नोटिस / दिनांक अपडेट</h2>
       <label for="noticeDate">दिनांक (उदा. 25-12-2026)</label>
       <input id="noticeDate" type="text" placeholder="DD-MM-YYYY" />
@@ -297,6 +309,50 @@
       await loadNotice();
       startListeners();
     });
+  </script>
+<script type="module">
+    // नोटिस बोर्ड (बाक़ी कोड से अलग)
+    import { getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    const db = getFirestore(getApp()), $ = (i) => document.getElementById(i);
+    const names = new Map(); let notices = [], started = false;
+    const name = (id) => (id === "all" ? "📢 सभी यूज़र" : names.get(id) || id);
+    function draw() {
+      $("nbList").replaceChildren(...notices.map((n) => {
+        const row = document.createElement("div"), body = document.createElement("div"), del = document.createElement("button");
+        row.style.cssText = "display:flex;gap:10px;align-items:flex-start;border:1px solid #2b3240;border-radius:10px;padding:10px;margin-bottom:8px";
+        body.style.cssText = "flex:1;white-space:pre-wrap;overflow-wrap:anywhere";
+        body.textContent = name(n.id) + (n.sentAt?.toDate ? " · " + n.sentAt.toDate().toLocaleString("en-GB") : "") + "\n" + n.text;
+        del.type = "button"; del.className = "logout-btn"; del.textContent = "हटाएँ";
+        del.onclick = () => deleteDoc(doc(db, "notices", n.id)).catch((e) => ($("nbStatus").textContent = "हटा नहीं पाए: " + e.code));
+        row.append(body, del); return row;
+      }));
+      if (!notices.length) $("nbList").textContent = "कोई संदेश नहीं लगा है।";
+    }
+    onAuthStateChanged(getAuth(getApp()), (user) => {
+      if (!user || started) return; started = true;
+      onSnapshot(collection(db, "users"), (snap) => {
+        const keep = $("nbTo").value;
+        $("nbTo").length = 1; names.clear();
+        const list = [];
+        snap.forEach((d) => { const u = d.data(); if (String(u.role || "").toLowerCase() !== "admin") list.push([(u.block ? u.block + " — " : "") + (u.email || d.id), d.id]); });
+        list.sort().forEach(([t, id]) => { names.set(id, t); $("nbTo").add(new Option(t, id)); });
+        $("nbTo").value = keep; if ($("nbTo").selectedIndex < 0) $("nbTo").value = "all";
+        draw();
+      }, () => {});
+      onSnapshot(collection(db, "notices"), (snap) => { notices = snap.docs.map((d) => ({ id: d.id, ...d.data() })); draw(); },
+        (e) => ($("nbStatus").textContent = "संदेश नहीं पढ़े जा सके: " + e.code + " (Firestore Rules जाँचें)"));
+    });
+    $("nbSend").onclick = async () => {
+      const text = $("nbText").value.trim(), to = $("nbTo").value;
+      if (!text) return ($("nbStatus").textContent = "पहले संदेश लिखें।");
+      $("nbStatus").textContent = "भेज रहे हैं...";
+      try {
+        await setDoc(doc(db, "notices", to), { text, sentAt: serverTimestamp() });
+        $("nbStatus").textContent = "✓ संदेश भेज दिया: " + name(to); $("nbText").value = "";
+      } catch (e) { $("nbStatus").textContent = "नहीं भेज पाए: " + (e.code || e.message); }
+    };
   </script>
 </body>
 </html>

@@ -212,5 +212,63 @@ window.dispatchEvent(new CustomEvent("user-profile-ready", { detail: profile }))
     goLogin();
   }
 </script>
+<style>
+#board{flex:none;margin:8px auto;width:min(1000px,calc(100% - 16px));box-sizing:border-box;background:#fff8e6;color:#14233f;border:2px solid #c9a24b;border-radius:12px;padding:6px 14px}
+#board summary{cursor:pointer;font-weight:800}#board .list{max-height:22vh;overflow:auto}
+.msg{border-top:1px dashed #c9a24b;padding:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:600}.msg small{display:block;color:#9a4d12;font-weight:800}
+#pop{position:fixed;inset:0;z-index:50;background:#0b1630cc;display:flex;align-items:center;justify-content:center;padding:16px}
+#pop>div{background:#fff8e6;color:#14233f;border:3px solid #c9a24b;border-radius:18px;width:min(560px,100%);max-height:85vh;display:flex;flex-direction:column;padding:18px}
+#pop h2{margin:0 0 8px;text-align:center}#pop .list{overflow:auto}
+#pop button{margin-top:12px;padding:12px;border:0;border-radius:10px;background:#1f3864;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+#board[hidden],#pop[hidden]{display:none}
+/* कंप्यूटर पर दाईं ओर side panel; मोबाइल पर ऊपर */
+@media(min-width:1000px){
+body:has(>#board:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto minmax(0,1fr) auto}
+body:has(>#board:not([hidden]))>header,body:has(>#board:not([hidden]))>footer{grid-column:1/-1}
+body:has(>#board:not([hidden]))>footer{grid-row:3}
+body:has(>#board:not([hidden]))>iframe,body:has(>#board:not([hidden]))>#noblk{grid-column:1;grid-row:2;height:100%}
+body>#board{grid-column:2;grid-row:2;width:auto;margin:8px 8px 8px 0;min-height:0;overflow:auto}
+#board .list{max-height:none}
+}
+</style>
+<details id="board" open hidden><summary></summary><div class="list"></div></details>
+<div id="pop" role="dialog" aria-modal="true" aria-label="नोटिस बोर्ड" hidden><div><h2>📌 नोटिस बोर्ड</h2><div class="list"></div><button type="button">बंद करें और रिपोर्ट देखें</button></div></div>
+<script type="module">
+// नोटिस बोर्ड (बाक़ी कोड से अलग)
+import { getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+const board = document.getElementById("board"), pop = document.getElementById("pop");
+// जगह बदलनी हो तो सिर्फ़ यह लाइन बदलें
+document.querySelector("iframe").before(board);
+const got = {}; let started = false, shown = "";
+const seenKey = () => { let s = ""; try { s = JSON.parse(localStorage.getItem("pmaySession"))?.id || ""; } catch (e) {} return s + "|" + shown; };
+function render() {
+  const list = [["आपके लिए संदेश", got.me], ["सभी के लिए", got.all]].filter(([, n]) => n?.text);
+  for (const box of [board, pop]) box.querySelector(".list").replaceChildren(...list.map(([title, n]) => {
+    const d = document.createElement("div"), s = document.createElement("small");
+    d.className = "msg"; s.textContent = title + (n.sentAt?.toDate ? " · " + n.sentAt.toDate().toLocaleString("en-GB") : "");
+    d.append(s, n.text); return d;
+  }));
+  board.hidden = !list.length;
+  board.querySelector("summary").textContent = "📌 नोटिस बोर्ड (" + list.length + ")";
+  shown = list.map(([, n]) => (n.sentAt?.seconds || "") + n.text).join("~");
+  let seen = null; try { seen = sessionStorage.getItem("nbSeen"); } catch (e) {}
+  pop.hidden = !list.length || window.__USER_PROFILE__?.role === "admin" || seen === seenKey();
+  if (!pop.hidden) pop.querySelector("button").focus();
+}
+pop.querySelector("button").onclick = () => { try { sessionStorage.setItem("nbSeen", seenKey()); } catch (e) {} pop.hidden = true; };
+function start() {
+  const user = getAuth(getApp()).currentUser;
+  if (started || !user || !window.__USER_PROFILE__) return;
+  started = true;
+  const db = getFirestore(getApp());
+  [["all", "all"], ["me", user.uid]].forEach(([k, id]) => onSnapshot(doc(db, "notices", id),
+    (snap) => { got[k] = snap.exists() ? snap.data() : null; render(); },
+    (e) => console.warn("notices:", e.code)));
+}
+window.addEventListener("user-profile-ready", start);
+start();
+</script>
 </body>
 </html>
