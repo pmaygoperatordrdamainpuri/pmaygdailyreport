@@ -307,5 +307,92 @@ function start() {
 window.addEventListener("user-profile-ready", start);
 start();
 </script>
+<style>
+#fbOpen{position:fixed;left:12px;bottom:calc(52px + env(safe-area-inset-bottom,0px));z-index:40;padding:11px 16px;border:2px solid #c9a24b;border-radius:999px;background:#1f3864;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+#fbBox{position:fixed;inset:0;z-index:60;background:#0b1630cc;display:flex;justify-content:center;align-items:center;padding:10px}
+#fbBox>div{background:#fff8e6;color:#14233f;border:3px solid #c9a24b;border-radius:16px;width:min(640px,100%);max-height:92vh;overflow:auto;padding:14px;box-sizing:border-box}
+#fbBox input,#fbBox select,#fbBox textarea{width:100%;box-sizing:border-box;margin:4px 0 8px;padding:10px;border:1px solid #c9a24b;border-radius:8px;font:inherit;background:#fff;color:#14233f}
+#fbBox button{padding:10px 14px;border:0;border-radius:8px;background:#1f3864;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.fbItem{border-top:1px dashed #c9a24b;padding:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#fbOpen[hidden],#fbBox[hidden]{display:none}
+#fbMine{background:#000;color:#f1f5f9;border-radius:12px;padding:12px;margin-top:12px}#fbMine h3{margin:0 0 8px}#fbBox #fbFind{background:#000;color:#fff;border-color:#475569;border-radius:999px}
+.fbStats{display:flex;text-align:center}.fbStats div{flex:1}.fbStats b{display:block;font-size:1.4rem}
+.fbTop{display:flex;justify-content:space-between;gap:8px}.fbItem>b,.fbItem>small{display:block}.fbReply{margin:8px 0 0 10px}
+.fbBadge{border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:800;white-space:nowrap}.fbBadge.r{background:#052e16;color:#4ade80}.fbBadge.p{background:#431407;color:#fb923c}.fbBadge.n{background:#172554;color:#93c5fd}
+@media print{#fbOpen,#fbBox{display:none!important}}
+</style>
+<button id="fbOpen" type="button" hidden>📝 Feedback</button>
+<div id="fbBox" role="dialog" aria-modal="true" aria-label="Feedback" hidden><div>
+<button id="fbClose" type="button" style="float:right">✕ बंद करें</button><h2 style="margin:0 0 10px">📝 Feedback भेजें</h2>
+<select id="fbCat" aria-label="श्रेणी"><option>सुझाव (Suggestion)</option><option>शिकायत (Complaint)</option><option>तकनीकी समस्या (Technical Issue)</option><option>अन्य (Other)</option></select>
+<input id="fbSub" maxlength="120" placeholder="विषय">
+<textarea id="fbMsg" rows="4" maxlength="2000" placeholder="विवरण लिखें"></textarea>
+<button id="fbSend" type="button">भेजें</button> <b id="fbStatus" role="status"></b>
+<div id="fbMine">
+<h3>My Feedback – मेरा फीडबैक</h3>
+<div class="fbStats"><div><b id="fbAll">00</b>कुल</div><div><b id="fbWait">00</b>प्रक्रिया में</div><div><b id="fbOk">00</b>निस्तारित</div></div>
+<input id="fbFind" type="search" placeholder="Feedback Number खोजें..."><div id="fbList"></div>
+</div>
+</div></div>
+<script type="module">
+// Feedback (बाक़ी कोड से अलग)
+import { getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, setDoc, updateDoc, onSnapshot, query, where, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+const STATUS = ["नया", "विचाराधीन", "निस्तारित"];
+const when = (t) => t?.toDate ? t.toDate().toLocaleString("en-GB") : "अभी";
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const byNew = (a, b) => (b.createdAt?.toMillis?.() ?? Date.now()) - (a.createdAt?.toMillis?.() ?? Date.now());
+const has = (f, q) => [f.no, f.subject, f.message, f.reply, f.block, f.category].join(" ").toLowerCase().includes(q.trim().toLowerCase());
+const $ = (i) => document.getElementById(i);
+const db = getFirestore(getApp());
+let uid = null, block = "", all = [], started = false;
+function draw() {
+  const rows = all.filter((f) => has(f, $("fbFind").value)).sort(byNew);
+  const done = all.filter((f) => f.status === STATUS[2]).length, two = (n) => String(n).padStart(2, "0");
+  $("fbAll").textContent = two(all.length); $("fbWait").textContent = two(all.length - done); $("fbOk").textContent = two(done);
+  const badge = { [STATUS[0]]: ["New", "n"], [STATUS[1]]: ["In Progress", "p"], [STATUS[2]]: ["Resolved", "r"] };
+  $("fbList").replaceChildren(...rows.map((f) => {
+    const d = el("div", null, "fbItem"), top = el("div", null, "fbTop"), [label, cls] = badge[f.status] || [f.status, "n"];
+    top.append(el("b", f.no), el("span", label, "fbBadge " + cls));
+    d.append(top, el("small", f.category + " · " + when(f.createdAt)), el("b", f.subject), el("div", f.message));
+    if (f.reply) { const r = el("div", null, "fbReply"); r.append(el("b", "Admin Reply"), el("div", f.reply)); d.append(r); }
+    return d;
+  }));
+  if (!rows.length) $("fbList").textContent = "कोई feedback नहीं मिला।";
+}
+onAuthStateChanged(getAuth(getApp()), async (user) => {
+  if (!user || started) return; started = true;
+  try {
+    const snap = await getDoc(doc(db, "users", user.uid));
+    if (!snap.exists() || String(snap.data().role || "").toLowerCase().trim() === "admin") return;
+    uid = user.uid; block = snap.data().block || "";
+    $("fbOpen").hidden = false;
+    onSnapshot(query(collection(db, "feedback"), where("uid", "==", uid)),
+      (s) => { all = s.docs.map((d) => d.data()); draw(); },
+      (e) => ($("fbList").textContent = "सूची नहीं खुली: " + e.code));
+  } catch (e) { started = false; console.warn("feedback:", e.code); }
+});
+$("fbOpen").onclick = () => ($("fbBox").hidden = false);
+$("fbClose").onclick = () => ($("fbBox").hidden = true);
+$("fbFind").oninput = draw;
+$("fbSend").onclick = async () => {
+  const subject = $("fbSub").value.trim(), message = $("fbMsg").value.trim();
+  if (!subject || !message) return ($("fbStatus").textContent = "विषय और विवरण दोनों लिखें।");
+  $("fbSend").disabled = true; $("fbStatus").textContent = "भेजा जा रहा है...";
+  try {
+    const no = await runTransaction(db, async (t) => {
+      const counter = doc(db, "counters", "feedback"), c = await t.get(counter);
+      const seq = (c.exists() ? c.data().n : 0) + 1, id = "PMAYG-FB-" + String(seq).padStart(4, "0");
+      t.set(counter, { n: seq });
+      t.set(doc(db, "feedback", id), { no: id, seq, uid, block, category: $("fbCat").value, subject, message, status: STATUS[0], reply: "", createdAt: serverTimestamp() });
+      return id;
+    });
+    $("fbStatus").textContent = "✓ भेज दिया। आपका नंबर: " + no;
+    $("fbSub").value = $("fbMsg").value = "";
+  } catch (e) { $("fbStatus").textContent = "✗ नहीं भेजा: " + (e.code || e.message); }
+  $("fbSend").disabled = false;
+};
+</script>
 </body>
 </html>

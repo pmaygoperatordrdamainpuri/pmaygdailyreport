@@ -94,6 +94,20 @@
     }
     .note-text { color: #cbd5e1; line-height: 1.55; margin: 0; font-size: 0.95rem; }
     #statusMsg { font-size: 0.88rem; color: #94a3b8; margin-bottom: 12px; }
+    #side { display: flex; gap: 8px; padding: 10px 14px; background: #0d1017; border-bottom: 1px solid #2b3240; }
+    #side button { flex: 1; text-align: left; background: transparent; color: #e2e8f0; border: 1px solid #2b3240; border-radius: 8px; padding: 10px 12px; font-weight: 600; cursor: pointer; }
+    #side button[aria-current] { background: #233863; border-color: #c8a237; }
+    @media (min-width: 900px) {
+      body { padding-left: 220px; }
+      #side { position: fixed; top: 0; bottom: 0; left: 0; width: 220px; flex-direction: column; padding: 70px 10px; border-right: 1px solid #2b3240; }
+      #side button { flex: none; }
+    }
+    #fbPage, .container.fb > :not(#fbPage):not(#statusMsg) { display: none !important; }
+    .container.fb > #fbPage { display: block !important; }
+    .fbFilters { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; align-items: end; }
+    .fbFilters label { margin: 8px 0 0; }
+    .fbFilters select, .fbFilters input { width: 100%; padding: 10px; margin-top: 4px; background: #07090d; color: #f8fafc; border: 1px solid #333b4a; border-radius: 8px; color-scheme: dark; }
+    #fbList summary { cursor: pointer; overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
@@ -107,6 +121,10 @@
     </div>
   </div>
 
+  <nav id="side" aria-label="Admin menu">
+    <button type="button" data-v="" aria-current="page">🏠 Admin Panel</button>
+    <button type="button" data-v="fb">📝 Feedback Management</button>
+  </nav>
   <div class="container">
     <div id="statusMsg">एडमिन एक्सेस जांच रहे हैं...</div>
 
@@ -121,6 +139,27 @@
       <button class="save-btn" id="repSchedule" type="button">⏰ Schedule करें</button>
       <div id="repPending" role="status" style="margin-top:8px;font-size:.9rem"></div>
       <button type="button" class="logout-btn" id="repCancel" hidden>Schedule रद्द करें</button>
+    </div>
+
+    <div class="panel" id="fbPage">
+      <h2>📝 Feedback Management</h2>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">कुल Feedback</div><div class="stat-val gold" id="fbTotal">0</div></div>
+        <div class="stat-card"><div class="stat-label">New</div><div class="stat-val" id="fbNew">0</div></div>
+        <div class="stat-card"><div class="stat-label">In Progress</div><div class="stat-val" id="fbOpenCount">0</div></div>
+        <div class="stat-card"><div class="stat-label">Resolved</div><div class="stat-val green" id="fbDone">0</div></div>
+      </div>
+      <input id="fbFind" type="search" placeholder="Feedback Number, Subject या कोई शब्द खोजें">
+      <div class="fbFilters">
+        <label>ब्लॉक<select id="fbBlock"></select></label>
+        <label>प्रकार<select id="fbType"><option value="">सभी प्रकार</option><option>सुझाव (Suggestion)</option><option>शिकायत (Complaint)</option><option>तकनीकी समस्या (Technical Issue)</option><option>अन्य (Other)</option></select></label>
+        <label>स्थिति<select id="fbFilter"><option value="">सभी स्थिति</option><option value="नया">New</option><option value="विचाराधीन">In Progress</option><option value="निस्तारित">Resolved</option></select></label>
+        <label>तारीख़ से<input id="fbFrom" type="date"></label>
+        <label>तारीख़ तक<input id="fbTo" type="date"></label>
+        <button type="button" class="logout-btn" id="fbClear">Filter हटाएँ</button>
+      </div>
+      <p class="stat-label" id="fbShown"></p>
+      <div id="fbList"></div>
     </div>
 
     <div class="panel">
@@ -546,5 +585,73 @@
       setInterval(() => { if (snapData) showPending(); }, 30000);
     });
   </script>
+<script type="module">
+// Block Feedback (बाक़ी कोड से अलग)
+import { getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, setDoc, updateDoc, onSnapshot, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+const STATUS = ["नया", "विचाराधीन", "निस्तारित"];
+const when = (t) => t?.toDate ? t.toDate().toLocaleString("en-GB") : "अभी";
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const byNew = (a, b) => (b.createdAt?.toMillis?.() ?? Date.now()) - (a.createdAt?.toMillis?.() ?? Date.now());
+const has = (f, q) => [f.no, f.subject, f.message, f.reply, f.block, f.category].join(" ").toLowerCase().includes(q.trim().toLowerCase());
+const $ = (i) => document.getElementById(i);
+const db = getFirestore(getApp());
+const cards = new Map(); // हर कार्ड एक बार बनता है, ताकि लिखा जा रहा उत्तर न मिटे
+let all = [], started = false;
+const LABEL = { "नया": "New", "विचाराधीन": "In Progress", "निस्तारित": "Resolved" };
+const BLOCKS = ["Alao", "Barnahal", "Bewar", "Ghiror", "Karhal", "Kishni", "Kuraoli", "Mainpuri", "Sultanganj"];
+const key = (v) => String(v || "").toUpperCase().replace(/[^A-Z]/g, "") || String(v || "");
+const day = (t) => { const d = t?.toDate ? t.toDate() : new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+$("fbBlock").append(new Option("सभी 9 ब्लॉक", ""), ...BLOCKS.map((b) => new Option(b, key(b))));
+document.querySelectorAll("#side button").forEach((b) => (b.onclick = () => {
+  document.querySelector(".container").classList.toggle("fb", b.dataset.v === "fb");
+  document.querySelectorAll("#side button").forEach((x) => (x === b ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")));
+}));
+function makeCard(f) {
+  const box = el("details", null, "stat-card"), head = el("summary"), body = el("div"), sel = el("select"), ta = el("textarea"), btn = el("button", "उत्तर / स्थिति सेव करें", "save-btn"), msg = el("span");
+  box.style.marginBottom = "10px"; body.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0";
+  STATUS.forEach((s) => sel.append(new Option(LABEL[s], s))); sel.style.cssText = "padding:8px;margin-bottom:6px";
+  ta.maxLength = 2000; ta.placeholder = "उत्तर लिखें"; ta.style.minHeight = "70px"; btn.type = "button"; msg.style.marginLeft = "8px";
+  btn.onclick = async () => {
+    btn.disabled = true;
+    const reply = ta.value.trim(), data = { status: sel.value, reply, updatedAt: serverTimestamp() };
+    if (reply !== (card.saved.reply || "")) data.repliedAt = serverTimestamp();
+    try { await updateDoc(doc(db, "feedback", card.id), data); msg.textContent = "✓ सेव हो गया"; }
+    catch (e) { msg.textContent = "✗ " + (e.code || e.message); }
+    btn.disabled = false;
+  };
+  box.append(head, body, sel, ta, btn, msg);
+  const card = { id: f.no, box, saved: {}, update(n) {
+    head.textContent = n.no + " · " + (n.block || "ब्लॉक नहीं") + " · " + LABEL[n.status] + " · " + when(n.createdAt) + " · " + n.subject + " — View Details";
+    body.textContent = when(n.createdAt) + " · " + n.category + "\n" + n.subject + "\n" + n.message;
+    if (sel.value === (this.saved.status ?? sel.value) || !this.saved.status) sel.value = n.status;
+    if (ta.value === (this.saved.reply ?? "")) ta.value = n.reply || "";
+    this.saved = n;
+  } };
+  return card;
+}
+function draw() {
+  const count = (s) => all.filter((f) => f.status === s).length;
+  $("fbTotal").textContent = all.length; $("fbNew").textContent = count(STATUS[0]); $("fbOpenCount").textContent = count(STATUS[1]); $("fbDone").textContent = count(STATUS[2]);
+  const v = (i) => $(i).value;
+  const rows = all.filter((f) => (!v("fbBlock") || key(f.block) === v("fbBlock")) && (!v("fbType") || f.category === v("fbType")) && (!v("fbFilter") || f.status === v("fbFilter"))
+    && (!v("fbFrom") || day(f.createdAt) >= v("fbFrom")) && (!v("fbTo") || day(f.createdAt) <= v("fbTo")) && has(f, v("fbFind"))).sort(byNew);
+  $("fbShown").textContent = rows.length + " / " + all.length + " रिकॉर्ड";
+  $("fbList").replaceChildren(...rows.map((f) => cards.get(f.no).box));
+  if (!rows.length) $("fbList").textContent = "कोई feedback नहीं है।";
+}
+const FILTERS = ["fbBlock", "fbType", "fbFilter", "fbFind", "fbFrom", "fbTo"];
+FILTERS.forEach((i) => ($(i).oninput = draw));
+$("fbClear").onclick = () => { FILTERS.forEach((i) => ($(i).value = "")); draw(); };
+onAuthStateChanged(getAuth(getApp()), (user) => {
+  if (!user || started) return; started = true;
+  onSnapshot(collection(db, "feedback"), (s) => {
+    all = s.docs.map((d) => d.data());
+    all.forEach((f) => { if (!cards.has(f.no)) cards.set(f.no, makeCard(f)); cards.get(f.no).update(f); });
+    draw();
+  }, (e) => ($("fbList").textContent = "Feedback नहीं खुला: " + e.code));
+});
+</script>
 </body>
 </html>
