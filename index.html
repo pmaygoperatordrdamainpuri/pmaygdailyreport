@@ -229,7 +229,16 @@ async function loadReports() {
     const db = getFirestore(getApp());
     const snaps = await Promise.all(["r1", "r2", "r3"].map((id) => getDoc(doc(db, "reports", id))));
     if (snaps.some((s) => !s.exists())) { st.hidden = false; st.textContent = "रिपोर्ट अभी अपलोड नहीं हुई है। कृपया admin से संपर्क करें।"; return; }
-    const html = snaps.map((s) => s.data().html);
+    let html = snaps.map((s) => s.data().html);
+    // तय समय वाली रिपोर्ट: समय से पहले rules ब्लॉक को पढ़ने नहीं देते, तब पुरानी ही दिखती है
+    try {
+      const next = await Promise.all(["r1", "r2", "r3"].map((id) => getDoc(doc(db, "scheduled", id))));
+      if (next.every((s) => s.exists())) {
+        const at = next[0].data().publishAt.toMillis();
+        const due = window.__USER_PROFILE__.role !== "admin" || at <= Date.now();
+        if (due && at > (snaps[0].data().updatedAt?.toMillis() ?? 0)) html = next.map((s) => s.data().html);
+      }
+    } catch (e) {}
     const date = html[0].match(/दिनांक: (\d{2}-\d{2}-\d{4})/);
     if (date) document.getElementById("dt").textContent = "📅 दिनांक: " + date[1];
     document.querySelectorAll("iframe").forEach((f, i) => (f.srcdoc = html[i]));

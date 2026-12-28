@@ -114,8 +114,13 @@
       <h2>📤 आज की रिपोर्ट अपलोड करें</h2>
       <label for="repFile">report-master.html चुनें</label>
       <input id="repFile" type="file" accept=".html,text/html" />
-      <button class="save-btn" id="repSend" type="button">आज की रिपोर्ट अपलोड करें</button>
+      <button class="save-btn" id="repSend" type="button">⬆️ अभी रिपोर्ट अपलोड करें</button>
       <div id="repStatus" role="status" style="margin-top:8px;font-size:.9rem;color:#e5be4b"></div>
+      <label for="repAt" style="margin-top:16px">⏰ या तय समय पर अपलोड करें (ऊपर फ़ाइल चुनें, फिर तारीख़ और समय डालें)</label>
+      <input id="repAt" type="datetime-local" style="color-scheme:dark" />
+      <button class="save-btn" id="repSchedule" type="button">⏰ Schedule करें</button>
+      <div id="repPending" role="status" style="margin-top:8px;font-size:.9rem"></div>
+      <button type="button" class="logout-btn" id="repCancel" hidden>Schedule रद्द करें</button>
     </div>
 
     <div class="panel">
@@ -444,11 +449,19 @@
 <script type="module">
     // रिपोर्ट अपलोड (बाक़ी कोड से अलग)
     import { getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-    import { getFirestore, doc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, writeBatch, serverTimestamp, Timestamp, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
     const $ = (i) => document.getElementById(i);
-    $("repSend").onclick = async () => {
-      const file = $("repFile").files[0], say = (t) => ($("repStatus").textContent = t);
-      if (!file) return say("पहले फ़ाइल चुनें।");
+    const say = (t) => ($("repStatus").textContent = t);
+    const IDS = ["r1", "r2", "r3"];
+    const fmt = (t) => t.toDate().toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true });
+    const dateOf = (h) => h.match(/दिनांक: (\d{2}-\d{2}-\d{4})/)?.[1] || "पता नहीं";
+    const busy = (v) => ["repSend", "repSchedule", "repCancel"].forEach((i) => ($(i).disabled = v));
+    let pending = null;
+
+    async function readReports() {
+      const file = $("repFile").files[0];
+      if (!file) return void say("पहले फ़ाइल चुनें।");
       let html;
       try {
         const arr = (await file.text()).match(/const S\s*=\s*\[([^\]]*)\]/);
@@ -456,18 +469,82 @@
         if (parts.length !== 3) throw 0;
         html = parts.map((p) => new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(atob(p), (c) => c.charCodeAt(0))));
         if (!html.every((h) => h.includes('id="sel"') && h.includes("bname") && h.trim().endsWith("</html>"))) throw 0;
-      } catch (e) { return say("✗ इस फ़ाइल में तीनों रिपोर्ट ठीक से नहीं मिलीं। कुछ नहीं बदला गया।"); }
-      const date = html[0].match(/दिनांक: (\d{2}-\d{2}-\d{4})/)?.[1] || "पता नहीं";
-      if (!confirm("रिपोर्ट की दिनांक: " + date + "\nअपलोड करें?")) return say("अपलोड रद्द किया।");
-      $("repSend").disabled = true; say("अपलोड हो रहा है...");
+      } catch (e) { return void say("✗ इस फ़ाइल में तीनों रिपोर्ट ठीक से नहीं मिलीं। कुछ नहीं बदला गया।"); }
+      return html;
+    }
+
+    // जिस schedule का समय हो चुका है, उसे बदलने से पहले मुख्य रिपोर्ट में पक्का कर दें
+    async function keepDue(db, batch) {
+      const old = await Promise.all(IDS.map((id) => getDoc(doc(db, "scheduled", id))));
+      if (!old.every((s) => s.exists()) || old[0].data().publishAt.toMillis() > Date.now()) return old;
+      const live = await getDoc(doc(db, "reports", "r1"));
+      if (!live.exists() || live.data().updatedAt.toMillis() < old[0].data().publishAt.toMillis())
+        old.forEach((s, i) => batch.set(doc(db, "reports", IDS[i]), { html: s.data().html, updatedAt: s.data().publishAt }));
+      return old;
+    }
+
+    $("repSend").onclick = async () => {
+      const html = await readReports();
+      if (!html) return;
+      const date = dateOf(html[0]);
+      const warn = pending ? "\n\nध्यान दें: " + fmt(pending) + " के लिए एक schedule लगा है। उस समय वह इस रिपोर्ट को बदल देगा। नहीं चाहिए तो पहले उसे रद्द करें।" : "";
+      if (!confirm("रिपोर्ट की दिनांक: " + date + "\nअपलोड करें?" + warn)) return say("अपलोड रद्द किया।");
+      busy(true); say("अपलोड हो रहा है...");
       try {
         const db = getFirestore(getApp()), batch = writeBatch(db);
-        html.forEach((h, i) => batch.set(doc(db, "reports", "r" + (i + 1)), { html: h, updatedAt: serverTimestamp() }));
+        html.forEach((h, i) => batch.set(doc(db, "reports", IDS[i]), { html: h, updatedAt: serverTimestamp() }));
         await batch.commit();
         say("✓ रिपोर्ट अपलोड हो गई (दिनांक " + date + ")");
       } catch (e) { say("✗ अपलोड नहीं हुआ: " + (e.code || e.message)); }
-      $("repSend").disabled = false;
+      busy(false);
     };
+
+    $("repSchedule").onclick = async () => {
+      const html = await readReports();
+      if (!html) return;
+      const at = new Date($("repAt").value);
+      if (!(at.getTime() > Date.now())) return say("आगे की तारीख़ और समय डालें।");
+      const date = dateOf(html[0]), when = Timestamp.fromDate(at);
+      if (!confirm("रिपोर्ट की दिनांक: " + date + "\nलगने का समय: " + fmt(when) + (pending ? "\nपहले वाला schedule (" + fmt(pending) + ") हट जाएगा।" : "") + "\nSchedule करें?")) return say("रद्द किया।");
+      busy(true); say("Schedule हो रहा है...");
+      try {
+        const db = getFirestore(getApp()), batch = writeBatch(db);
+        await keepDue(db, batch);
+        html.forEach((h, i) => batch.set(doc(db, "scheduled", IDS[i]), { html: h, publishAt: when }));
+        await batch.commit();
+        say("✓ Schedule हो गया (दिनांक " + date + ")");
+      } catch (e) { say("✗ Schedule नहीं हुआ: " + (e.code || e.message)); }
+      busy(false);
+    };
+
+    $("repCancel").onclick = async () => {
+      if (!pending || !confirm(fmt(pending) + " वाला schedule रद्द करें?")) return;
+      if (pending.toMillis() <= Date.now()) return say("समय हो चुका है, रिपोर्ट लग चुकी है।");
+      busy(true);
+      try {
+        const db = getFirestore(getApp()), batch = writeBatch(db);
+        IDS.forEach((id) => batch.delete(doc(db, "scheduled", id)));
+        await batch.commit();
+        say("✓ Schedule रद्द हो गया।");
+      } catch (e) { say("✗ रद्द नहीं हुआ: " + (e.code || e.message)); }
+      busy(false);
+    };
+
+    let snapData = null;
+    function showPending() {
+      const d = snapData, waiting = d && d.publishAt.toMillis() > Date.now();
+      pending = waiting ? d.publishAt : null;
+      $("repCancel").hidden = !waiting;
+      $("repPending").textContent = !d ? "कोई schedule नहीं लगा है।" : (waiting ? "⏳ लगने वाली रिपोर्ट: दिनांक " : "✓ पिछला schedule लग चुका: दिनांक ") + dateOf(d.html) + " — " + fmt(d.publishAt);
+    }
+    let watching = false;
+    onAuthStateChanged(getAuth(getApp()), (user) => {
+      if (!user || watching) return; watching = true;
+      onSnapshot(doc(getFirestore(getApp()), "scheduled", "r1"),
+        (s) => { snapData = s.exists() ? s.data() : null; showPending(); },
+        (e) => ($("repPending").textContent = "Schedule नहीं पढ़ा जा सका: " + e.code));
+      setInterval(() => { if (snapData) showPending(); }, 30000);
+    });
   </script>
 </body>
 </html>
