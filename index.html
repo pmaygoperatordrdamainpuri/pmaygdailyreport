@@ -22,7 +22,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;pa
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-  import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+  import { initializeFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
   import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
   const app = initializeApp({
@@ -35,7 +35,8 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;pa
     measurementId: "G-4834S7PR0E"
   });
 
-  const db = getFirestore(app);
+  // धीमे/दफ़्तर वाले नेटवर्क पर अटकने से बचाने के लिए long polling
+  const db = initializeFirestore(app, { experimentalForceLongPolling: true });
   let listening = false;
   onAuthStateChanged(getAuth(app), (user) => {
   if (!user || listening) return; listening = true;
