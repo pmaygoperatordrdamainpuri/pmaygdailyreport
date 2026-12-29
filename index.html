@@ -22,7 +22,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;pa
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-  import { initializeFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+  import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
   import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
   const app = initializeApp({
@@ -35,8 +35,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;pa
     measurementId: "G-4834S7PR0E"
   });
 
-  // धीमे/दफ़्तर वाले नेटवर्क पर अटकने से बचाने के लिए long polling
-  const db = initializeFirestore(app, { experimentalForceLongPolling: true });
+  const db = getFirestore(app);
   let listening = false;
   onAuthStateChanged(getAuth(app), (user) => {
   if (!user || listening) return; listening = true;
@@ -219,25 +218,46 @@ window.dispatchEvent(new CustomEvent("user-profile-ready", { detail: profile }))
 </script>
 <script type="module">
 // रिपोर्ट अब Firestore से आती है (लॉगिन के बाद ही)
+// साधारण web request से: कुछ नेटवर्क पर Firestore का लगातार चलने वाला कनेक्शन अटक जाता है
 import { getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+const BASE = "https://firestore.googleapis.com/v1/projects/pmay-g-daily-report/databases/(default)/documents/";
 let started = false;
+// null = document नहीं है; जवाब न आए तो 3 बार कोशिश
+async function read(path, token) {
+  for (let n = 1; ; n++) {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+    try {
+      const r = await fetch(BASE + path, { headers: { Authorization: "Bearer " + token }, cache: "no-store", signal: stop.signal });
+      if (r.ok) return (await r.json()).fields;
+      if (r.status === 404) return null;
+      const err = new Error("HTTP " + r.status); err.final = r.status === 403; throw err;
+    } catch (e) {
+      if (e.final || n === 3) throw e.name === "AbortError" ? new Error("नेटवर्क से जवाब नहीं मिला") : e;
+    } finally { clearTimeout(timer); }
+  }
+}
 async function loadReports() {
   if (started || !window.__USER_PROFILE__) return;
   started = true;
   const st = document.getElementById("st");
   try {
-    const db = getFirestore(getApp());
-    const snaps = await Promise.all(["r1", "r2", "r3"].map((id) => getDoc(doc(db, "reports", id))));
-    if (snaps.some((s) => !s.exists())) { st.hidden = false; st.textContent = "रिपोर्ट अभी अपलोड नहीं हुई है। कृपया admin से संपर्क करें।"; return; }
-    let html = snaps.map((s) => s.data().html);
+    const token = await getAuth(getApp()).currentUser.getIdToken();
+    let done = 0;
+    const snaps = await Promise.all(["r1", "r2", "r3"].map(async (id) => {
+      const f = await read("reports/" + id, token);
+      st.textContent = "रिपोर्ट आ रही है… (" + ++done + "/3)";
+      return f;
+    }));
+    if (snaps.some((f) => !f)) { st.hidden = false; st.textContent = "रिपोर्ट अभी अपलोड नहीं हुई है। कृपया admin से संपर्क करें।"; return; }
+    let html = snaps.map((f) => f.html.stringValue);
     // तय समय वाली रिपोर्ट: समय से पहले rules ब्लॉक को पढ़ने नहीं देते, तब पुरानी ही दिखती है
     try {
-      const next = await Promise.all(["r1", "r2", "r3"].map((id) => getDoc(doc(db, "scheduled", id))));
-      if (next.every((s) => s.exists())) {
-        const at = next[0].data().publishAt.toMillis();
+      const next = await Promise.all(["r1", "r2", "r3"].map((id) => read("scheduled/" + id, token)));
+      if (next.every((f) => f)) {
+        const at = Date.parse(next[0].publishAt.timestampValue);
         const due = window.__USER_PROFILE__.role !== "admin" || at <= Date.now();
-        if (due && at > (snaps[0].data().updatedAt?.toMillis() ?? 0)) html = next.map((s) => s.data().html);
+        if (due && at > (Date.parse(snaps[0].updatedAt?.timestampValue) || 0)) html = next.map((f) => f.html.stringValue);
       }
     } catch (e) {}
     const date = html[0].match(/दिनांक: (\d{2}-\d{2}-\d{4})/);
