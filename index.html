@@ -52,7 +52,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;pa
 </script>
 <style>header{padding:6px 10px}#top{margin-bottom:2px}.pl,#top select,#top button{padding:3px 11px;font-size:13px}h1{font-size:clamp(18px,2.6vw,27px);margin:0 0 6px}nav button{padding:5px 10px;font-size:14px;line-height:1.3}
 #liveNoticeBar{position:relative;margin:0 auto 6px!important;padding:2px 34px!important;font-size:13px;line-height:1.5;border-radius:14px!important;text-align:center;width:fit-content;max-width:100%;box-sizing:border-box}#liveNoticeBar.off{display:none!important}
-#liveNoticeBar button{position:absolute;right:6px;top:1px;border:0;background:none;font-size:14px;font-weight:700;cursor:pointer;color:#14233f}</style><div id="top"><div><span class="pl lv">लाइव / अपडेटेड</span><span class="pl" id="dt">📅 दिनांक: —</span></div><div><select id="bk" aria-label="ब्लॉक चुनें"><option value="">📍 सभी / ब्लॉक चुनें</option></select><button id="fm" type="button">⛶ फ़ोकस मोड</button><button id="th" type="button"></button></div></div><h1>PMAY-G DAILY REPORT - DRDA MAINPURI</h1><nav role="tablist">
+#liveNoticeBar button{position:absolute;right:6px;top:1px;border:0;background:none;font-size:14px;font-weight:700;cursor:pointer;color:#14233f}</style><div id="top"><div><span class="pl lv">लाइव / अपडेटेड</span><span class="pl" id="dt">📅 दिनांक: —</span></div><div><select id="bk" aria-label="ब्लॉक चुनें"><option value="">📍 सभी / ब्लॉक चुनें</option></select><button id="fm" type="button">⛶ फ़ोकस मोड</button></div></div><h1>PMAY-G DAILY REPORT - DRDA MAINPURI</h1><nav role="tablist">
 <button role="tab" aria-selected="true">मुख्यमंत्री आवास योजना-ग्रामीण प्रगति रिपोर्ट वर्ष 2026-27</button>
 <button role="tab" aria-selected="false">मुख्यमंत्री आवास योजना-ग्रामीण प्रगति रिपोर्ट वर्ष 2019-20 से 2026-27 तक</button>
 <button role="tab" aria-selected="false">प्रधानमंत्री आवास योजना-ग्रामीण (आवास प्लस 2024) प्रगति रिपोर्ट वर्ष 2026-27</button></nav></header>
@@ -64,10 +64,8 @@ const F=document.querySelectorAll("iframe"),B=document.querySelectorAll("nav but
 B.forEach((b,i)=>b.onclick=()=>B.forEach((x,j)=>{x.setAttribute("aria-selected",i===j);F[j].hidden=i!==j}));
 const lock=x=>{["copy","cut","contextmenu","selectstart","dragstart"].forEach(n=>x.addEventListener(n,e=>e.preventDefault(),true));x.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&["a","c","x"].includes(e.key.toLowerCase()))e.preventDefault()},true)};
 lock(document);F.forEach(f=>f.addEventListener("load",()=>{const x=f.contentDocument;lock(x);const c=x.createElement("style");c.textContent="*{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none}";x.head.append(c)}));
-const T=document.getElementById("th");let d=false;try{d=localStorage.getItem("theme")==="dark"}catch(e){}
-const paint=()=>{T.textContent=d?"☀️ White":"🌙 Dark";F.forEach(f=>{const x=f.contentDocument;if(!x||!x.getElementById("tg"))return;x.documentElement.dataset.theme=d?"dark":"light";x.querySelector(".tg").style.display="none"})};
+const paint=()=>F.forEach(f=>{const x=f.contentDocument;if(!x||!x.getElementById("tg"))return;x.documentElement.dataset.theme="light";x.querySelector(".tg").style.display="none"});
 F.forEach(f=>f.addEventListener("load",paint));paint();
-T.onclick=()=>{d=!d;paint();try{localStorage.setItem("theme",d?"dark":"light")}catch(e){}};
 const K=document.getElementById("bk"),M=document.getElementById("fm");
 const go=()=>F.forEach(f=>{const x=f.contentDocument,o=x&&x.getElementById("sel");if(!o)return;x.body.classList.toggle("solo",K.value!=="");f.contentWindow.scrollTo(0,0);if(K.value==="")return;x.getElementById("bname").textContent="ब्लॉक: "+K.value;const n=[...o.options].findIndex(p=>p.text===K.value),c=o.parentNode.nextElementSibling.querySelectorAll("li button")[n];if(c)c.click();f.contentWindow.scrollTo(0,0)});
 F[0].addEventListener("load",()=>{const o=F[0].contentDocument.getElementById("sel");if(o&&K.options.length<2)[...o.options].forEach(p=>K.add(new Option("📍 "+p.text,p.text)))});
@@ -218,46 +216,25 @@ window.dispatchEvent(new CustomEvent("user-profile-ready", { detail: profile }))
 </script>
 <script type="module">
 // रिपोर्ट अब Firestore से आती है (लॉगिन के बाद ही)
-// साधारण web request से: कुछ नेटवर्क पर Firestore का लगातार चलने वाला कनेक्शन अटक जाता है
 import { getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getAuth } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-const BASE = "https://firestore.googleapis.com/v1/projects/pmay-g-daily-report/databases/(default)/documents/";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 let started = false;
-// null = document नहीं है; जवाब न आए तो 3 बार कोशिश
-async function read(path, token) {
-  for (let n = 1; ; n++) {
-    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
-    try {
-      const r = await fetch(BASE + path, { headers: { Authorization: "Bearer " + token }, cache: "no-store", signal: stop.signal });
-      if (r.ok) return (await r.json()).fields;
-      if (r.status === 404) return null;
-      const err = new Error("HTTP " + r.status); err.final = r.status === 403; throw err;
-    } catch (e) {
-      if (e.final || n === 3) throw e.name === "AbortError" ? new Error("नेटवर्क से जवाब नहीं मिला") : e;
-    } finally { clearTimeout(timer); }
-  }
-}
 async function loadReports() {
   if (started || !window.__USER_PROFILE__) return;
   started = true;
   const st = document.getElementById("st");
   try {
-    const token = await getAuth(getApp()).currentUser.getIdToken();
-    let done = 0;
-    const snaps = await Promise.all(["r1", "r2", "r3"].map(async (id) => {
-      const f = await read("reports/" + id, token);
-      st.textContent = "रिपोर्ट आ रही है… (" + ++done + "/3)";
-      return f;
-    }));
-    if (snaps.some((f) => !f)) { st.hidden = false; st.textContent = "रिपोर्ट अभी अपलोड नहीं हुई है। कृपया admin से संपर्क करें।"; return; }
-    let html = snaps.map((f) => f.html.stringValue);
+    const db = getFirestore(getApp());
+    const snaps = await Promise.all(["r1", "r2", "r3"].map((id) => getDoc(doc(db, "reports", id))));
+    if (snaps.some((s) => !s.exists())) { st.hidden = false; st.textContent = "रिपोर्ट अभी अपलोड नहीं हुई है। कृपया admin से संपर्क करें।"; return; }
+    let html = snaps.map((s) => s.data().html);
     // तय समय वाली रिपोर्ट: समय से पहले rules ब्लॉक को पढ़ने नहीं देते, तब पुरानी ही दिखती है
     try {
-      const next = await Promise.all(["r1", "r2", "r3"].map((id) => read("scheduled/" + id, token)));
-      if (next.every((f) => f)) {
-        const at = Date.parse(next[0].publishAt.timestampValue);
+      const next = await Promise.all(["r1", "r2", "r3"].map((id) => getDoc(doc(db, "scheduled", id))));
+      if (next.every((s) => s.exists())) {
+        const at = next[0].data().publishAt.toMillis();
         const due = window.__USER_PROFILE__.role !== "admin" || at <= Date.now();
-        if (due && at > (Date.parse(snaps[0].updatedAt?.timestampValue) || 0)) html = next.map((f) => f.html.stringValue);
+        if (due && at > (snaps[0].data().updatedAt?.toMillis() ?? 0)) html = next.map((s) => s.data().html);
       }
     } catch (e) {}
     const date = html[0].match(/दिनांक: (\d{2}-\d{2}-\d{4})/);
@@ -336,10 +313,10 @@ start();
 #fbBox button{padding:10px 14px;border:0;border-radius:8px;background:#1f3864;color:#fff;font:inherit;font-weight:800;cursor:pointer}
 .fbItem{border-top:1px dashed #c9a24b;padding:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 #fbOpen[hidden],#fbBox[hidden]{display:none}
-#fbMine{background:#fff;color:#14233f;border:1px solid #c9a24b;border-radius:12px;padding:12px;margin-top:12px}#fbMine h3{margin:0 0 8px}#fbBox #fbFind{background:#fff8e6;color:#14233f;border-color:#c9a24b;border-radius:999px}
+#fbMine{background:#000;color:#f1f5f9;border-radius:12px;padding:12px;margin-top:12px}#fbMine h3{margin:0 0 8px}#fbBox #fbFind{background:#000;color:#fff;border-color:#475569;border-radius:999px}
 .fbStats{display:flex;text-align:center}.fbStats div{flex:1}.fbStats b{display:block;font-size:1.4rem}
-.fbTop{display:flex;justify-content:space-between;gap:8px}.fbItem>b,.fbItem>small{display:block}.fbReply{margin:8px 0 0 10px;padding:6px 10px;background:#eaf0fb;border-left:4px solid #1f3864;border-radius:6px}
-.fbBadge{border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:800;white-space:nowrap}.fbBadge.r{background:#dcfce7;color:#166534}.fbBadge.p{background:#ffedd5;color:#9a3412}.fbBadge.n{background:#dbeafe;color:#1e40af}
+.fbTop{display:flex;justify-content:space-between;gap:8px}.fbItem>b,.fbItem>small{display:block}.fbReply{margin:8px 0 0 10px}
+.fbBadge{border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:800;white-space:nowrap}.fbBadge.r{background:#052e16;color:#4ade80}.fbBadge.p{background:#431407;color:#fb923c}.fbBadge.n{background:#172554;color:#93c5fd}
 @media print{#fbOpen,#fbBox{display:none!important}}
 </style>
 <button id="fbOpen" type="button" hidden>📝 Feedback</button>
@@ -415,36 +392,69 @@ $("fbSend").onclick = async () => {
   $("fbSend").disabled = false;
 };
 </script>
-<script>
-// रिपोर्ट के WhatsApp और प्रिंट बटन का नया रूप (बाक़ी कोड से अलग)
-(()=>{
-const ICON='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="flex:none;pointer-events:none"><path fill="currentColor" d="M12 3C6.5 3 2 6.7 2 11.3c0 2.3 1.100 4.300 2.900 5.800L4 21.500l4.800-2.300c1 .3 2.100.4 3.200.4 5.500 0 10-3.700 10-8.300S17.500 3 12 3z"/></svg>';
-const CSS='.wa-new{display:inline-flex!important;align-items:center;justify-content:center;gap:10px;background:linear-gradient(180deg,#25a35a,#12803f)!important;color:#fff!important;border:2px solid #c9a24b!important;border-radius:999px!important;padding:12px 26px!important;font-weight:800!important;box-shadow:0 4px 10px #0003;cursor:pointer}';
-const skin=x=>{
-  let name="";
-  x.querySelectorAll("button,a").forEach(b=>{
-    const t=b.textContent;
-    if(t.includes("सारांश")&&t.includes("WhatsApp")){
-      const n=t.replace(/^[^A-Za-z\u0900-\u097F]+/,"").split("सारांश")[0].trim();
-      b.dataset.blk=n;b.classList.add("wa-new");b.innerHTML=ICON+"<span></span>";
-      b.lastChild.textContent="WhatsApp पर अपनी रिपोर्ट Share करें";
-    }
-    if(b.dataset.blk)name=b.dataset.blk;
-  });
-  if(!name)return;
-  x.querySelectorAll("button,a").forEach(b=>{
-    if(!b.dataset.pr&&!b.textContent.includes("इस ब्लॉक की रिपोर्ट प्रिंट"))return;
-    b.dataset.pr="1";
-    const t="🖨️ "+name+" ब्लॉक की रिपोर्ट प्रिंट करें";
-    if(b.textContent!==t)b.textContent=t;
-  });
+<style>
+#pfBtn{order:9;cursor:pointer}
+#pfMenu{position:fixed;z-index:50;min-width:200px;background:#fff8e6;color:#14233f;border:2px solid #c9a24b;border-radius:12px;padding:10px;box-shadow:0 6px 18px #0006}
+#pfMenu button{width:100%;padding:9px;border:0;border-radius:8px;background:#1f3864;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+#pfName{font-weight:800;margin-bottom:8px;overflow-wrap:anywhere}
+#pfBtn[hidden],#pfMenu[hidden]{display:none!important}
+#pwDlg{width:min(360px,92vw);border:3px solid #c9a24b;border-radius:16px;background:#fff8e6;color:#14233f;padding:16px}
+#pwDlg input[type=password],#pwDlg input[type=text]{width:100%;box-sizing:border-box;margin:4px 0 10px;padding:10px;border:1px solid #c9a24b;border-radius:8px;font:inherit}
+#pwDlg button{padding:10px 14px;border:0;border-radius:8px;background:#1f3864;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+@media print{#pfBtn,#pfMenu{display:none!important}}
+</style>
+<button id="pfBtn" type="button" aria-haspopup="true" aria-expanded="false" hidden>👤 प्रोफ़ाइल</button>
+<div id="pfMenu" hidden><div id="pfName"></div><button id="pwOpen" type="button">🔑 पासवर्ड बदलें</button></div>
+<dialog id="pwDlg" aria-label="पासवर्ड बदलें">
+<h3 style="margin:0 0 10px">🔑 पासवर्ड बदलें</h3>
+<input id="pwOld" type="password" autocomplete="current-password" placeholder="पुराना पासवर्ड">
+<input id="pwNew" type="password" autocomplete="new-password" placeholder="नया पासवर्ड (कम से कम 8 अक्षर)">
+<input id="pwAgain" type="password" autocomplete="new-password" placeholder="नया पासवर्ड दोबारा">
+<label><input id="pwShow" type="checkbox"> पासवर्ड दिखाएँ</label>
+<p id="pwStatus" role="status"></p>
+<button id="pwSave" type="button">बदलें</button> <button id="pwClose" type="button">बंद करें</button>
+</dialog>
+<script type="module">
+// पासवर्ड बदलना (बाक़ी कोड से अलग)
+import { getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+const $ = (i) => document.getElementById(i), auth = getAuth(getApp()), IDS = ["pwOld", "pwNew", "pwAgain"];
+const say = (t) => ($("pwStatus").textContent = t);
+const menu = (open) => {
+  $("pfMenu").hidden = !open; $("pfBtn").setAttribute("aria-expanded", open);
+  if (!open) return;
+  const r = $("pfBtn").getBoundingClientRect(), p = window.__USER_PROFILE__ || {};
+  $("pfMenu").style.top = r.bottom + 6 + "px"; $("pfMenu").style.right = Math.max(8, innerWidth - r.right) + "px";
+  $("pfName").textContent = p.block || auth.currentUser?.email || "";
 };
-document.querySelectorAll("iframe").forEach(f=>f.addEventListener("load",()=>{
-  const x=f.contentDocument,c=x.createElement("style");c.textContent=CSS;x.head.append(c);
-  new MutationObserver(()=>skin(x)).observe(x.body,{childList:true,subtree:true,characterData:true});
-  skin(x);
-}));
-})();
+document.getElementById("top")?.lastElementChild.append($("pfBtn"));
+$("pfBtn").onclick = () => menu($("pfMenu").hidden);
+document.addEventListener("click", (e) => { if (!$("pfBtn").contains(e.target) && !$("pfMenu").contains(e.target)) menu(false); });
+document.addEventListener("keydown", (e) => e.key === "Escape" && menu(false));
+window.addEventListener("blur", () => menu(false)); // रिपोर्ट (iframe) पर click करने पर भी बंद
+onAuthStateChanged(auth, (u) => ($("pfBtn").hidden = !u?.providerData.some((p) => p.providerId === "password")));
+$("pwOpen").onclick = () => { menu(false); say(""); $("pwDlg").showModal(); };
+$("pwClose").onclick = () => $("pwDlg").close();
+$("pwDlg").onclose = () => IDS.forEach((i) => ($(i).value = ""));
+$("pwShow").onchange = () => IDS.forEach((i) => ($(i).type = $("pwShow").checked ? "text" : "password"));
+$("pwSave").onclick = async () => {
+  const [old, next, again] = IDS.map((i) => $(i).value);
+  if (!old || !next) return say("पुराना और नया पासवर्ड डालें।");
+  if (next.length < 8) return say("नया पासवर्ड कम से कम 8 अक्षर का रखें।");
+  if (next !== again) return say("दोनों नए पासवर्ड मेल नहीं खाते।");
+  if (next === old) return say("नया पासवर्ड पुराने से अलग रखें।");
+  $("pwSave").disabled = true; say("बदला जा रहा है...");
+  try {
+    await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, old));
+    await updatePassword(auth.currentUser, next);
+    IDS.forEach((i) => ($(i).value = ""));
+    say("✓ पासवर्ड बदल गया। अगली बार नए पासवर्ड से login करें।");
+  } catch (e) {
+    say(["auth/wrong-password", "auth/invalid-credential", "auth/invalid-login-credentials"].includes(e.code) ? "✗ पुराना पासवर्ड गलत है।"
+      : e.code === "auth/too-many-requests" ? "✗ बहुत बार कोशिश हुई, थोड़ी देर बाद करें।" : "✗ नहीं बदला: " + (e.code || e.message));
+  }
+  $("pwSave").disabled = false;
+};
 </script>
 </body>
 </html>
