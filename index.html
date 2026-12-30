@@ -78,14 +78,15 @@ F.forEach(f=>f.style.visibility="hidden");
 const loaded=new Set();
 const applyRole=()=>{const u=window.__USER_PROFILE__;if(!u||loaded.size<F.length)return;
 const admin=u.role==="admin",key=s=>String(s).toUpperCase().replace(/[^A-Z]/g,"");
-const own=admin?null:[...K.options].find(o=>o.value&&key(o.value)===key(u.block));
-const none=!admin&&!own;
-K.value=own?own.value:"";K.style.display=admin?"":"none";
+const all=admin||u.role==="district";
+const own=all?null:[...K.options].find(o=>o.value&&key(o.value)===key(u.block));
+const none=!all&&!own;
+K.value=own?own.value:"";K.style.display=all?"":"none";
 document.getElementById("noblk").hidden=!none;
 const cur=[...B].findIndex(b=>b.getAttribute("aria-selected")==="true");
 F.forEach((f,i)=>f.hidden=none||i!==cur);
 let info=document.getElementById("who");if(!info){info=document.createElement("span");info.id="who";info.className="pl";document.querySelector("#top>div").append(info)}
-info.textContent=own?"ब्लॉक: "+own.value:"";info.hidden=!own;
+info.textContent=own?"ब्लॉक: "+own.value:u.role==="district"?"District":"";info.hidden=!info.textContent;
 document.getElementById("st").hidden=true;
 if(none)return;go();F.forEach(f=>f.style.visibility="")};
 F.forEach((f,i)=>f.addEventListener("load",()=>{if(f.contentDocument.getElementById("bname")){loaded.add(i);applyRole()}}));
@@ -363,7 +364,7 @@ onAuthStateChanged(getAuth(getApp()), async (user) => {
   if (!user || started) return; started = true;
   try {
     const snap = await getDoc(doc(db, "users", user.uid));
-    if (!snap.exists() || String(snap.data().role || "").toLowerCase().trim() === "admin") return;
+    if (!snap.exists() || ["admin", "district"].includes(String(snap.data().role || "").toLowerCase().trim())) return;
     uid = user.uid; block = snap.data().block || "";
     $("fbOpen").hidden = false;
     onSnapshot(query(collection(db, "feedback"), where("uid", "==", uid)),
