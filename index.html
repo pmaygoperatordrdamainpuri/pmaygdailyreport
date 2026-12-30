@@ -486,5 +486,104 @@ document.querySelectorAll("iframe").forEach(f=>{
 });
 })();
 </script>
+<style>
+#dpOpen{position:fixed;left:12px;bottom:calc(110px + env(safe-area-inset-bottom,0px));z-index:40;padding:11px 16px;border:2px solid #c9a24b;border-radius:999px;background:#1f3864;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+#dpBox{position:fixed;inset:0;z-index:60;background:#0b1630cc;display:flex;justify-content:center;align-items:center;padding:10px}
+#dpBox>div{background:#fff8e6;color:#14233f;border:3px solid #c9a24b;border-radius:16px;width:min(520px,100%);max-height:92vh;overflow:auto;padding:14px;box-sizing:border-box}
+#dpBox label{display:block;font-weight:800;margin-bottom:8px}
+#dpBox input,#dpBox select{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #c9a24b;border-radius:8px;font:inherit;background:#fff;color:#14233f}
+#dpBox button{padding:10px 14px;border:0;border-radius:8px;background:#1f3864;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+#dpBox button:disabled{opacity:.5;cursor:not-allowed}
+#dpNote{margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#dbeafe;color:#1d4ed8;font-weight:800}#dpNote.late{background:#fee2e2;color:#b91c1c}
+.dpItem{border-top:1px dashed #c9a24b;padding:6px 0;font-weight:600}.dpItem b{display:block;color:#15803d}
+#dpOpen[hidden],#dpBox[hidden]{display:none}
+@media print{#dpOpen,#dpBox{display:none!important}}
+</style>
+<button id="dpOpen" type="button" hidden>📊 दैनिक प्रगति</button>
+<div id="dpBox" role="dialog" aria-modal="true" aria-label="दैनिक प्रगति रिपोर्ट" hidden><div>
+<button id="dpClose" type="button" style="float:right">✕ बंद करें</button><h2 style="margin:0 0 10px">📊 दैनिक प्रगति</h2>
+<div style="clear:both;font-weight:800;margin-bottom:6px" id="dpHead"></div>
+<p id="dpNote" role="status"></p>
+<label>रिपोर्ट चुनें<select id="dpScheme"><option value="2026-27">MMAY-G (2026-27)</option><option value="2025-26">MMAY-G (2025-26)</option><option value="2024-25">MMAY-G (2024-25)</option></select></label>
+<label>1st Instt. (Signed by BDO)<input id="dp1" type="number" min="0" step="1" inputmode="numeric"></label>
+<label>2nd Instt. (Signed by BDO)<input id="dp2" type="number" min="0" step="1" inputmode="numeric"></label>
+<label>3rd Instt. (Signed by BDO)<input id="dp3" type="number" min="0" step="1" inputmode="numeric"></label>
+<label>Completion<input id="dp4" type="number" min="0" step="1" inputmode="numeric"></label>
+<button id="dpSend" type="button">Submit करें</button> <b id="dpStatus" role="status"></b>
+<h3 style="margin:14px 0 4px">आज भेजी गई रिपोर्ट</h3><div id="dpList"></div>
+</div></div>
+<script type="module">
+// दैनिक प्रगति रिपोर्ट (बाक़ी कोड से अलग)
+import { getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, setDoc, onSnapshot, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+const $ = (i) => document.getElementById(i), db = getFirestore(getApp()), F = ["dp1", "dp2", "dp3", "dp4"], K = ["i1", "i2", "i3", "comp"];
+const ist = () => new Date(Date.now() + 330 * 60000); // भारतीय समय (getUTC* से पढ़ें)
+const today = () => { const d = ist(); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
+const late = () => ist().getUTCHours() >= 17;
+const dmy = (n) => String(n).replace(/(\d{4})(\d\d)(\d\d)/, "$3-$2-$1");
+let uid = null, block = "", mine = {}, day = 0, stop = null, started = false, busy = false;
+function lock() {
+  const off = late();
+  $("dpNote").textContent = off ? "⛔ आज का समय (शाम 5:00 बजे) समाप्त हो चुका है।" : "⏰ आज की रिपोर्ट शाम 5:00 बजे से पहले Submit करें।";
+  $("dpNote").classList.toggle("late", off);
+  F.forEach((i) => ($(i).disabled = off));
+  $("dpSend").disabled = off || busy;
+}
+function fill() {
+  const r = mine[$("dpScheme").value];
+  F.forEach((i, n) => ($(i).value = r ? r[K[n]] : ""));
+  $("dpSend").textContent = r ? "बदलाव Submit करें" : "Submit करें";
+}
+function list() {
+  const rows = Object.values(mine).sort((a, b) => b.scheme.localeCompare(a.scheme));
+  $("dpList").replaceChildren(...rows.map((r) => {
+    const d = document.createElement("div"), h = document.createElement("b");
+    d.className = "dpItem"; h.textContent = "✓ MMAY-G (" + r.scheme + ")";
+    d.append(h, "1st: " + r.i1 + " · 2nd: " + r.i2 + " · 3rd: " + r.i3 + " · Completion: " + r.comp);
+    return d;
+  }));
+  if (!rows.length) $("dpList").textContent = "आज अभी कोई रिपोर्ट नहीं भेजी गई है।";
+}
+function watch() { // तारीख़ बदलते ही नया दिन
+  if (!uid) return;
+  lock();
+  if (day === today()) return;
+  stop?.(); day = today(); mine = {}; list(); fill();
+  $("dpHead").textContent = "ब्लॉक: " + block + " · दिनांक: " + dmy(day);
+  stop = onSnapshot(query(collection(db, "progress"), where("uid", "==", uid), where("day", "==", day)),
+    (s) => { mine = {}; s.docs.forEach((x) => (mine[x.data().scheme] = x.data())); list(); if (!F.includes(document.activeElement?.id)) fill(); },
+    (e) => ($("dpList").textContent = "सूची नहीं खुली: " + e.code));
+}
+onAuthStateChanged(getAuth(getApp()), async (user) => {
+  if (!user || started) return; started = true;
+  try {
+    const snap = await getDoc(doc(db, "users", user.uid));
+    if (!snap.exists() || ["admin", "district"].includes(String(snap.data().role || "").toLowerCase().trim()) || !snap.data().block) return;
+    uid = user.uid; block = snap.data().block;
+    $("dpOpen").hidden = false;
+    watch(); setInterval(watch, 15000);
+  } catch (e) { started = false; console.warn("progress:", e.code); }
+});
+$("dpOpen").onclick = () => { watch(); fill(); $("dpStatus").textContent = ""; $("dpBox").hidden = false; };
+$("dpClose").onclick = () => ($("dpBox").hidden = true);
+$("dpScheme").onchange = () => { fill(); $("dpStatus").textContent = ""; };
+$("dpSend").onclick = async () => {
+  watch();
+  if (late()) return;
+  const v = F.map((i) => $(i).value.trim()), scheme = $("dpScheme").value;
+  if (v.some((x) => !/^\d{1,6}$/.test(x))) return ($("dpStatus").textContent = "चारों खाने भरें (प्रगति न हो तो 0 लिखें)।");
+  if (!confirm("MMAY-G (" + scheme + ")\n1st: " + v[0] + "\n2nd: " + v[1] + "\n3rd: " + v[2] + "\nCompletion: " + v[3] + "\n\nSubmit करें?")) return;
+  busy = true; lock(); $("dpStatus").textContent = "भेजा जा रहा है...";
+  try {
+    const data = { uid, block, scheme, day, updatedAt: serverTimestamp() };
+    K.forEach((k, n) => (data[k] = Number(v[n])));
+    await setDoc(doc(db, "progress", day + "_" + uid + "_" + scheme), data);
+    $("dpStatus").textContent = "✓ रिपोर्ट भेज दी गई।";
+    $("dpSend").textContent = "बदलाव Submit करें";
+  } catch (e) { $("dpStatus").textContent = "✗ नहीं भेजी: " + (e.code || e.message); }
+  busy = false; lock();
+};
+</script>
 </body>
 </html>

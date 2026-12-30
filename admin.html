@@ -108,6 +108,8 @@
     .fbFilters label { margin: 8px 0 0; }
     .fbFilters select, .fbFilters input { width: 100%; padding: 10px; margin-top: 4px; background: #07090d; color: #f8fafc; border: 1px solid #333b4a; border-radius: 8px; color-scheme: dark; }
     #fbList summary { cursor: pointer; overflow-wrap: anywhere; }
+    #dpPage, .container.dp > :not(#dpPage):not(#statusMsg) { display: none !important; }
+    .container.dp > #dpPage { display: block !important; }
   </style>
 </head>
 <body>
@@ -124,6 +126,7 @@
   <nav id="side" aria-label="Admin menu">
     <button type="button" data-v="" aria-current="page">🏠 Admin Panel</button>
     <button type="button" data-v="fb">📝 Feedback Management</button>
+    <button type="button" data-v="dp">📊 दैनिक प्रगति रिपोर्ट</button>
   </nav>
   <div class="container">
     <div id="statusMsg">एडमिन एक्सेस जांच रहे हैं...</div>
@@ -139,6 +142,18 @@
       <button class="save-btn" id="repSchedule" type="button">⏰ Schedule करें</button>
       <div id="repPending" role="status" style="margin-top:8px;font-size:.9rem"></div>
       <button type="button" class="logout-btn" id="repCancel" hidden>Schedule रद्द करें</button>
+    </div>
+
+    <div class="panel" id="dpPage">
+      <h2>📊 दैनिक प्रगति रिपोर्ट</h2>
+      <div class="fbFilters">
+        <label>दिनांक<input id="dpDate" type="date"></label>
+        <label>रिपोर्ट<select id="dpSel"><option value="">सभी (तीनों वर्ष)</option><option value="2026-27">MMAY-G (2026-27)</option><option value="2025-26">MMAY-G (2025-26)</option><option value="2024-25">MMAY-G (2024-25)</option></select></label>
+        <button type="button" class="save-btn" id="dpXls">⬇️ Excel Download</button>
+        <button type="button" class="save-btn" id="dpPdf">⬇️ PDF Download</button>
+      </div>
+      <p id="dpInfo" role="status" style="color:#e5be4b;font-weight:700"></p>
+      <div id="dpTables"></div>
     </div>
 
     <div class="panel" id="fbPage">
@@ -653,6 +668,102 @@ onAuthStateChanged(getAuth(getApp()), (user) => {
     draw();
   }, (e) => ($("fbList").textContent = "Feedback नहीं खुला: " + e.code));
 });
+</script>
+<script type="module">
+// दैनिक प्रगति रिपोर्ट (बाक़ी कोड से अलग)
+import { getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getFirestore, collection, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+const $ = (i) => document.getElementById(i), db = getFirestore(getApp());
+const BLOCKS = ["Alao", "Barnahal", "Bewar", "Ghiror", "Karhal", "Kishni", "Kuraoli", "Mainpuri", "Sultanganj"];
+const SCHEMES = ["2026-27", "2025-26", "2024-25"], NUM = ["i1", "i2", "i3", "comp"];
+const HEAD = ["क्र.सं.", "ब्लॉक", "1st Instt. (Signed by BDO)", "2nd Instt. (Signed by BDO)", "3rd Instt. (Signed by BDO)", "Completion", "Submit समय"];
+const key = (v) => String(v || "").toUpperCase().replace(/[^A-Z]/g, "") || String(v || "");
+const iso = (d) => new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 10);
+const time = (t) => (t?.toDate ? t.toDate().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }) : "—");
+const dmy = () => $("dpDate").value.split("-").reverse().join("-");
+const title = (s) => "दैनिक प्रगति रिपोर्ट — MMAY-G (" + s + ") — दिनांक " + dmy();
+const picked = () => ($("dpSel").value ? [$("dpSel").value] : SCHEMES);
+let rows = [], stop = null, ready = false, loaded = false;
+function table(scheme) {
+  const got = new Map();
+  rows.filter((r) => r.scheme === scheme).sort((a, b) => (a.updatedAt?.toMillis?.() ?? Infinity) - (b.updatedAt?.toMillis?.() ?? Infinity)).forEach((r) => got.set(key(r.block), r));
+  const names = new Map(BLOCKS.map((b) => [key(b), b]));
+  got.forEach((r, k) => { if (!names.has(k)) names.set(k, r.block); });
+  const sum = [0, 0, 0, 0];
+  const body = [...names].map(([k, name], n) => {
+    const r = got.get(k);
+    if (!r) return [n + 1, name, "—", "—", "—", "—", "नहीं भेजी"];
+    NUM.forEach((f, i) => (sum[i] += Number(r[f]) || 0));
+    return [n + 1, name, ...NUM.map((f) => Number(r[f]) || 0), time(r.updatedAt)];
+  });
+  return { body: [...body, ["", "कुल योग", ...sum, ""]], sent: got.size, total: names.size };
+}
+const cell = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+const tr = (tag, list) => { const e = document.createElement("tr"); e.append(...list.map((c) => cell(tag, c))); return e; };
+function draw() {
+  const info = [];
+  $("dpTables").replaceChildren(...picked().flatMap((s) => {
+    const t = table(s), wrap = document.createElement("div"), tb = document.createElement("table");
+    info.push(s + ": " + t.sent + "/" + t.total);
+    wrap.className = "table-wrap"; wrap.style.marginBottom = "14px";
+    tb.append(tr("th", HEAD), ...t.body.map((r) => tr("td", r)));
+    tb.lastChild.style.cssText = "font-weight:700;color:#e5be4b";
+    wrap.append(tb);
+    return [cell("h3", "MMAY-G (" + s + ")"), wrap];
+  }));
+  $("dpInfo").textContent = dmy() + " · रिपोर्ट भेजने वाले ब्लॉक — " + info.join(" · ");
+}
+function load() {
+  if (!ready || !$("dpDate").value) return;
+  stop?.(); rows = []; loaded = false; draw();
+  stop = onSnapshot(query(collection(db, "progress"), where("day", "==", Number($("dpDate").value.replaceAll("-", "")))),
+    (s) => { rows = s.docs.map((d) => d.data()); loaded = true; draw(); },
+    (e) => { loaded = false; $("dpInfo").textContent = "रिपोर्ट नहीं पढ़ी जा सकी: " + e.code + " (Firestore Rules जाँचें)"; });
+}
+const waitMsg = () => alert("डेटा अभी लोड नहीं हुआ है, थोड़ी देर बाद करें।");
+$("dpXls").onclick = async () => {
+  if (!loaded) return waitMsg();
+  try {
+    if (!window.XLSX) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.append(s); });
+    const X = window.XLSX, book = X.utils.book_new();
+    picked().forEach((s) => {
+      const sheet = X.utils.aoa_to_sheet([[title(s)], HEAD, ...table(s).body]);
+      sheet["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: HEAD.length - 1 } }];
+      sheet["!cols"] = [7, 16, 26, 26, 26, 13, 14].map((wch) => ({ wch }));
+      X.utils.book_append_sheet(book, sheet, "MMAY-G " + s);
+    });
+    X.writeFile(book, "Daily Progress " + dmy() + ".xlsx");
+  } catch (e) { alert("Excel नहीं बन पाई। इंटरनेट जाँचकर दोबारा करें।"); }
+};
+$("dpPdf").onclick = () => {
+  if (!loaded) return waitMsg();
+  document.getElementById("dpPrint")?.remove();
+  const f = document.createElement("iframe");
+  f.id = "dpPrint"; f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  f.onload = () => {
+    const x = f.contentDocument;
+    x.title = "Daily Progress " + dmy();
+    const css = x.createElement("style");
+    css.textContent = "@page{size:A4 landscape;margin:12mm}body{font-family:system-ui,sans-serif;color:#000}h2{font-size:15px;text-align:center}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #000;padding:5px;text-align:center}tr:last-child td{font-weight:700}section+section{break-before:page}";
+    x.head.append(css);
+    picked().forEach((s) => {
+      const sec = x.createElement("section"), h = x.createElement("h2"), tb = x.createElement("table");
+      h.textContent = title(s) + " — DRDA Mainpuri";
+      [["th", HEAD], ...table(s).body.map((r) => ["td", r])].forEach(([tag, list]) => {
+        const row = tb.insertRow();
+        list.forEach((c) => { const e = x.createElement(tag); e.textContent = c; row.append(e); });
+      });
+      sec.append(h, tb); x.body.append(sec);
+    });
+    f.contentWindow.focus(); f.contentWindow.print();
+  };
+  f.srcdoc = "<!DOCTYPE html><meta charset='utf-8'>";
+  document.body.append(f);
+};
+document.querySelectorAll("#side button").forEach((b) => b.addEventListener("click", () => document.querySelector(".container").classList.toggle("dp", b.dataset.v === "dp")));
+$("dpDate").value = iso(new Date()); $("dpDate").onchange = load; $("dpSel").onchange = draw;
+onAuthStateChanged(getAuth(getApp()), (user) => { if (!user || ready) return; ready = true; load(); });
 </script>
 </body>
 </html>
